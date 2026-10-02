@@ -4,6 +4,7 @@ import type { DocumentProps } from '@react-pdf/renderer';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStudent, useUpdateBasic, useUpdateQuestionnaire, useUpdateScreening, useUpdatePrescription, useUpdateConsultation, useMarkGlassesDelivered } from './hooks/useStudents';
 import type { UpdateGlassesDeliveryData } from './api/studentsApi';
+import { isMinorFromBirthday } from './utils/age';
 import { Badge } from '../../components/ui/Badge';
 import { useAuth } from '../../hooks/useAuth';
 import { BasicInfoForm } from './components/forms/BasicInfoForm';
@@ -177,16 +178,37 @@ export const StudentDetailPage = () => {
             onCancel={() => setOpenForm(null)}
           />
         ) : (
-          <div className="detail-section__grid">
-            <FieldRow label="Nascimento"  value={student.birthday} />
-            <FieldRow label="Sexo"        value={SEX_LABEL[student.sex]} />
-            <FieldRow label="CPF"         value={student.cpf} />
-            <FieldRow label="Cor/Raça"    value={COLOR_LABEL[student.color_race]} />
-            <FieldRow label="Zona"        value={ZONE_LABEL[student.zone]} />
-            <FieldRow label="Turno"       value={student.turno} />
-            <FieldRow label="Deficiência" value={student.deficiency} />
-            <FieldRow label="Autorização" value={student.permission} />
-          </div>
+          <>
+            <div className="detail-section__grid">
+              <FieldRow label="Nascimento"  value={student.birthday} />
+              <FieldRow label="Sexo"        value={SEX_LABEL[student.sex]} />
+              <FieldRow label="CPF"         value={student.cpf} />
+              <FieldRow label="Cor/Raça"    value={COLOR_LABEL[student.color_race]} />
+              <FieldRow label="Zona"        value={ZONE_LABEL[student.zone]} />
+              <FieldRow label="Turno"       value={student.turno} />
+              <FieldRow label="Deficiência" value={student.deficiency} />
+              <FieldRow label="Autorização" value={student.permission} />
+            </div>
+
+            <h3 style={{ fontSize: '0.875rem', fontWeight: 600, margin: '1.5rem 0 0.75rem', color: 'var(--color-text-secondary, #666)' }}>
+              Responsável e contato
+            </h3>
+            <div className="detail-section__grid">
+              {isMinorFromBirthday(student.birthday) ? (
+                <>
+                  <FieldRow label="Nome do responsável"     value={student.responsable_name} />
+                  <FieldRow label="CPF do responsável"      value={student.responsable_cpf} />
+                  <FieldRow label="Telefone do responsável" value={student.responsable_telephone} />
+                  <FieldRow label="E-mail do responsável"   value={student.responsable_email} />
+                  <FieldRow label="Telefone do aluno"       value={student.telephone} />
+                  <FieldRow label="Responsável legal"       value={student.is_legal_responsible} />
+                </>
+              ) : (
+                <FieldRow label="Telefone" value={student.telephone} />
+              )}
+              <FieldRow label="Não autoriza imagem" value={student.image_sharing_not_authorized} />
+            </div>
+          </>
         )}
       </section>}
 
