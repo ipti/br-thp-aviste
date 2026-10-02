@@ -13,7 +13,21 @@ export interface SchoolReport {
   countEntregaOculosCompleted: number;
 }
 
+export interface ReportFilter {
+  startDate?: string;
+  endDate?: string;
+  triagemStart?: string;
+  triagemEnd?: string;
+  consultaStart?: string;
+  consultaEnd?: string;
+  entregaStart?: string;
+  entregaEnd?: string;
+  schoolIds?: number[];
+}
+
 export const reportsApi = {
-  general: (): Promise<SchoolReport[]> =>
-    api.get<SchoolReport[]>('/reports/general').then((r) => r.data),
+  general: (filter?: ReportFilter): Promise<SchoolReport[]> =>
+    api
+      .get<SchoolReport[]>('/reports/general', { params: filter })
+      .then((r) => r.data),
 };

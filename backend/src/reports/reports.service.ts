@@ -2,20 +2,32 @@ import { Injectable } from '@nestjs/common';
 import { student_data } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SchoolReportDto } from './dto/general-report-response.dto';
+import { GeneralReportFilterDto } from './dto/general-report-filter.dto';
+
+function endOfDay(iso: string): Date {
+  const d = new Date(iso);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
 
 @Injectable()
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async generalReport(): Promise<SchoolReportDto[]> {
-    const schools = await this.prisma.school.findMany({ orderBy: { name: 'asc' } });
+  async generalReport(filter?: GeneralReportFilterDto): Promise<SchoolReportDto[]> {
+    const schools = await this.prisma.school.findMany({
+      where: filter?.schoolIds?.length ? { id: { in: filter.schoolIds } } : undefined,
+      orderBy: { name: 'asc' },
+    });
 
     return Promise.all(
       schools.map(async (school) => {
-        const [students, countClassroom] = await Promise.all([
+        const [allStudents, countClassroom] = await Promise.all([
           this.prisma.student_data.findMany({ where: { school_fk: school.id } }),
           this.prisma.classroom.count({ where: { school_fk: school.id } }),
         ]);
+
+        const students = filter ? this.applyFilter(allStudents, filter) : allStudents;
 
         return {
           schoolId: school.id,
@@ -31,6 +43,28 @@ export class ReportsService {
         };
       }),
     );
+  }
+
+  private applyFilter(students: student_data[], f: GeneralReportFilterDto): student_data[] {
+    return students.filter((s) => {
+      if (f.startDate && f.endDate) {
+        const end = endOfDay(f.endDate);
+        if (s.createdAt < new Date(f.startDate) || s.createdAt > end) return false;
+      }
+      if (f.triagemStart && f.triagemEnd) {
+        const end = endOfDay(f.triagemEnd);
+        if (!s.data_triagem || s.data_triagem < new Date(f.triagemStart) || s.data_triagem > end) return false;
+      }
+      if (f.consultaStart && f.consultaEnd) {
+        const end = endOfDay(f.consultaEnd);
+        if (!s.data_consulta || s.data_consulta < new Date(f.consultaStart) || s.data_consulta > end) return false;
+      }
+      if (f.entregaStart && f.entregaEnd) {
+        const end = endOfDay(f.entregaEnd);
+        if (!s.data_entrega_oculos || s.data_entrega_oculos < new Date(f.entregaStart) || s.data_entrega_oculos > end) return false;
+      }
+      return true;
+    });
   }
 
   private countQuestionnaire(students: student_data[]): number {

@@ -2,6 +2,7 @@ import { useFormik } from 'formik';
 import * as yup from 'yup';
 import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
+import { isoToBr, brToIso } from '../../../../utils/formatDate';
 import type { Student } from '../../api/studentsApi';
 
 const schema = yup.object({
@@ -20,12 +21,12 @@ interface Props {
 export const GlassesDeliveryForm = ({ student, onSubmit, loading, onCancel }: Props) => {
   const formik = useFormik({
     initialValues: {
-      data_entrega_oculos: student.data_entrega_oculos ?? '',
+      data_entrega_oculos: isoToBr(student.data_entrega_oculos),
       responsavel_entrega_oculos: student.responsavel_entrega_oculos ?? '',
       entrega_oculos_confirmada: Boolean(student.entrega_oculos_concluida),
     },
     validationSchema: schema,
-    onSubmit,
+    onSubmit: (values) => onSubmit({ ...values, data_entrega_oculos: brToIso(values.data_entrega_oculos) }),
   });
 
   return (

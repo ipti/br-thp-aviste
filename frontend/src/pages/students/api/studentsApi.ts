@@ -52,6 +52,7 @@ export interface Student {
   artrite_artrose?: boolean;
   alergias_corticoides?: boolean;
   // triagem
+  data_triagem?: string;
   acuidade_triagem_direito?: string;
   acuidade_triagem_esquerdo?: string;
   test_cover?: string;
@@ -100,6 +101,9 @@ export interface Student {
   diagnostico?: string;
   conduta?: string;
   precisa_oculos?: string;
+  diagnostico_miopia?: boolean;
+  diagnostico_hipermetropia?: boolean;
+  diagnostico_astigmatismo?: boolean;
   acomp_ambliopia?: boolean;
   acomp_retinoblastoma?: boolean;
   acomp_catarata_congenita?: boolean;
@@ -180,6 +184,9 @@ export const studentsApi = {
 
   markGlassesDelivered: (id: number, data: UpdateGlassesDeliveryData): Promise<Student> =>
     api.put<Student>(`/students/${id}/glasses-delivered`, data).then((r) => r.data),
+
+  transfer: (id: number, classroom_fk: number): Promise<Student> =>
+    api.patch<Student>(`/students/${id}/transfer`, { classroom_fk }).then((r) => r.data),
 
   remove: (id: number): Promise<void> =>
     api.delete(`/students/${id}`).then(() => undefined),

@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { pdf } from '@react-pdf/renderer';
 import type { DocumentProps } from '@react-pdf/renderer';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useStudent, useUpdateBasic, useUpdateQuestionnaire, useUpdateScreening, useUpdatePrescription, useUpdateConsultation, useMarkGlassesDelivered } from './hooks/useStudents';
+import { useStudent, useUpdateBasic, useUpdateQuestionnaire, useUpdateScreening, useUpdatePrescription, useUpdateConsultation, useMarkGlassesDelivered, useTransferStudent } from './hooks/useStudents';
+import { useClassrooms } from '../classrooms/hooks/useClassrooms';
 import type { UpdateGlassesDeliveryData } from './api/studentsApi';
 import { isMinorFromBirthday } from './utils/age';
 import { Badge } from '../../components/ui/Badge';
+import { Select } from '../../components/ui/Select';
 import { useAuth } from '../../hooks/useAuth';
 import { BasicInfoForm } from './components/forms/BasicInfoForm';
 import { QuestionnaireForm } from './components/forms/QuestionnaireForm';
@@ -14,6 +16,8 @@ import { PrescriptionForm } from './components/forms/PrescriptionForm';
 import { ConsultationForm } from './components/forms/ConsultationForm';
 import { GlassesDeliveryForm } from './components/forms/GlassesDeliveryForm';
 import { StudentPrescriptionPDF } from './components/pdf/StudentPrescriptionPDF';
+import { StudentConsultationPDF } from './components/pdf/StudentConsultationPDF';
+import { formatDate } from '../../utils/formatDate';
 import './styles.scss';
 
 const ACUIDADE_LABEL: Record<string, string> = {
@@ -77,6 +81,8 @@ export const StudentDetailPage = () => {
   const { isAdmin, isMedico, isTriador } = useAuth();
   const [openForm, setOpenForm] = useState<Section | null>(null);
   const [activeTab, setActiveTab] = useState<Section>('basic');
+  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [transferTarget, setTransferTarget] = useState(0);
 
   const switchTab = (tab: Section) => { setActiveTab(tab); setOpenForm(null); };
 
@@ -87,7 +93,11 @@ export const StudentDetailPage = () => {
   const { mutate: savePrescription,  isPending: savingP }  = useUpdatePrescription(id);
   const { mutate: saveConsultation,  isPending: savingC }  = useUpdateConsultation(id);
   const { mutate: markDelivered,     isPending: delivering } = useMarkGlassesDelivered(id);
+  const { mutate: transferStudent,   isPending: transferring } = useTransferStudent();
   const [exportingPrescription, setExportingPrescription] = useState(false);
+  const [exportingConsultation, setExportingConsultation] = useState(false);
+
+  const { data: classrooms = [] } = useClassrooms(student?.school_fk);
 
   if (isLoading) return <div className="loading-center"><i className="pi pi-spin pi-spinner" /></div>;
   if (!student) return null;
@@ -117,6 +127,18 @@ export const StudentDetailPage = () => {
     }
   };
 
+  const handleExportConsultation = async () => {
+    setExportingConsultation(true);
+    try {
+      await downloadPdf(
+        <StudentConsultationPDF student={student} emittedAt={nowLabel()} />,
+        `consulta-${student.name.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`,
+      );
+    } finally {
+      setExportingConsultation(false);
+    }
+  };
+
   const tabs: { key: Section; label: string; show: boolean; done: boolean; disabled?: boolean }[] = [
     { key: 'basic',         label: 'Dados',       show: true,              done: false },
     { key: 'questionnaire', label: 'Questionário', show: canViewAllAspects, done: student.questionario_pais_concluido },
@@ -138,6 +160,17 @@ export const StudentDetailPage = () => {
           label={`${student.points} pts`}
           variant={student.points >= 10 ? 'danger' : student.points >= 5 ? 'warning' : 'neutral'}
         />
+        {isAdmin && (
+          <button
+            type="button"
+            className="btn-transfer"
+            onClick={() => setShowTransferModal(true)}
+            title="Transferir de turma"
+          >
+            <i className="pi pi-arrow-right-arrow-left" />
+            Transferir turma
+          </button>
+        )}
       </div>
 
       {/* Tabs */}
@@ -312,6 +345,9 @@ export const StudentDetailPage = () => {
             <p className="detail-section__empty-msg">Triagem visual ainda não preenchida</p>
           ) : (
             <div className="detail-section__grid">
+              {student.data_triagem && (
+                <FieldRow label="Data da triagem" value={formatDate(student.data_triagem)} />
+              )}
               <FieldRow label="Acuidade OD"   value={ACUIDADE_LABEL[student.acuidade_triagem_direito  ?? ''] ?? student.acuidade_triagem_direito  ?? '—'} />
               <FieldRow label="Acuidade OE"   value={ACUIDADE_LABEL[student.acuidade_triagem_esquerdo ?? ''] ?? student.acuidade_triagem_esquerdo ?? '—'} />
               <FieldRow label="Teste cover"   value={student.test_cover === '0' ? 'Passou' : student.test_cover === '1' ? 'Falhou' : '—'} />
@@ -337,11 +373,23 @@ export const StudentDetailPage = () => {
               Consulta Médica
               {student.consulta_concluida && <i className="pi pi-check-circle detail-section__done" />}
             </h3>
-            {openForm !== 'consultation' && (
-              <button type="button" className="detail-section__edit-btn" onClick={() => setOpenForm('consultation')}>
-                {student.consulta_concluida ? 'Editar' : 'Preencher'}
-              </button>
-            )}
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              {student.consulta_concluida && (
+                <button
+                  type="button"
+                  className="detail-section__edit-btn"
+                  onClick={handleExportConsultation}
+                  disabled={exportingConsultation}
+                >
+                  {exportingConsultation ? 'Gerando PDF...' : 'Gerar Consulta PDF'}
+                </button>
+              )}
+              {openForm !== 'consultation' && (
+                <button type="button" className="detail-section__edit-btn" onClick={() => setOpenForm('consultation')}>
+                  {student.consulta_concluida ? 'Editar' : 'Preencher'}
+                </button>
+              )}
+            </div>
           </div>
           {openForm === 'consultation' ? (
             <ConsultationForm
@@ -353,7 +401,7 @@ export const StudentDetailPage = () => {
           ) : student.consulta_concluida ? (
             <div className="consulta-view">
               <div className="detail-section__grid">
-                <FieldRow label="Data"   value={student.data_consulta} />
+                <FieldRow label="Data"   value={formatDate(student.data_consulta) || undefined} />
                 <FieldRow label="Médico" value={student.nome_medico} />
                 <FieldRow label="CRM"    value={student.crm_medico} />
                 <FieldRow label="Precisa de óculos" value={student.precisa_oculos === '1' ? 'Sim' : student.precisa_oculos === '0' ? 'Não' : undefined} />
@@ -436,9 +484,16 @@ export const StudentDetailPage = () => {
                 </div>
               )}
 
-              {(student.diagnostico || student.conduta) && (
+              {(student.diagnostico || student.conduta || student.diagnostico_miopia || student.diagnostico_hipermetropia || student.diagnostico_astigmatismo) && (
                 <div className="consulta-view__block">
                   <p className="consulta-view__subtitle">Diagnóstico e Conduta</p>
+                  {(student.diagnostico_miopia || student.diagnostico_hipermetropia || student.diagnostico_astigmatismo) && (
+                    <div className="consulta-view__diag-tags">
+                      {student.diagnostico_miopia        && <span className="consulta-view__diag-tag">Miopia</span>}
+                      {student.diagnostico_hipermetropia && <span className="consulta-view__diag-tag">Hipermetropia</span>}
+                      {student.diagnostico_astigmatismo  && <span className="consulta-view__diag-tag">Astigmatismo</span>}
+                    </div>
+                  )}
                   <div className="detail-section__grid">
                     {student.diagnostico && <FieldRow label="Diagnóstico" value={student.diagnostico} fullWidth />}
                     {student.conduta     && <FieldRow label="Conduta"     value={student.conduta}     fullWidth />}
@@ -555,7 +610,7 @@ export const StudentDetailPage = () => {
             />
           ) : student.entrega_oculos_concluida ? (
             <div className="detail-section__grid">
-              <FieldRow label="Data da entrega" value={student.data_entrega_oculos} />
+              <FieldRow label="Data da entrega" value={formatDate(student.data_entrega_oculos) || undefined} />
               <FieldRow label="Responsável" value={student.responsavel_entrega_oculos} />
               <FieldRow label="Confirmado" value={student.entrega_oculos_concluida} />
             </div>
@@ -563,6 +618,61 @@ export const StudentDetailPage = () => {
             <p className="detail-section__empty-msg">Entrega ainda não registrada</p>
           )}
         </section>
+      )}
+
+      {/* Modal de transferência de turma */}
+      {showTransferModal && (
+        <div className="modal-overlay" onClick={() => { setShowTransferModal(false); setTransferTarget(0); }}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-box__header">
+              <h2 className="modal-box__title">Transferir de turma</h2>
+              <button type="button" className="modal-box__close" onClick={() => { setShowTransferModal(false); setTransferTarget(0); }}>
+                <i className="pi pi-times" />
+              </button>
+            </div>
+            <div className="modal-box__body">
+              <div className="field-row" style={{ marginBottom: '1rem' }}>
+                <span className="field-row__label">Turma atual</span>
+                <span className="field-row__value">
+                  {classrooms.find((c) => c.id === student.classroom_fk)?.name ?? '—'}
+                </span>
+              </div>
+              <Select
+                id="transfer-select"
+                label="Transferir para"
+                value={transferTarget || null}
+                onChange={(v) => setTransferTarget(Number(v))}
+                placeholder="Selecione a turma de destino..."
+                options={classrooms
+                  .filter((c) => c.id !== student.classroom_fk)
+                  .map((c) => ({ value: c.id, label: c.name + (c.year ? ` (${c.year})` : '') }))}
+              />
+            </div>
+            <div className="modal-box__footer">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => { setShowTransferModal(false); setTransferTarget(0); }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={!transferTarget || transferring}
+                onClick={() => {
+                  if (!transferTarget) return;
+                  transferStudent(
+                    { id: student.id, classroom_fk: transferTarget },
+                    { onSuccess: () => { setShowTransferModal(false); setTransferTarget(0); } },
+                  );
+                }}
+              >
+                {transferring ? <i className="pi pi-spin pi-spinner" /> : 'Confirmar transferência'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

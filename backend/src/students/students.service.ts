@@ -11,6 +11,7 @@ import { UpdatePrescriptionDto } from './dto/update-prescription.dto';
 import { UpdateQuestionnaireDto } from './dto/update-questionnaire.dto';
 import { UpdateScreeningDto } from './dto/update-screening.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
+import { TransferStudentDto } from './dto/transfer-student.dto';
 
 @Injectable()
 export class StudentsService {
@@ -103,10 +104,14 @@ export class StudentsService {
   }
 
   async updateScreening(id: number, dto: UpdateScreeningDto, user: JwtPayload): Promise<student_data> {
-    await this.findOne(id, user);
+    const existing = await this.findOne(id, user);
+    const { data_triagem: dataTriagemStr, ...rest } = dto;
+    const data_triagem = dataTriagemStr
+      ? new Date(dataTriagemStr)
+      : (existing.data_triagem ?? new Date());
     const updated = await this.prisma.student_data.update({
       where: { id },
-      data: { ...dto, triagem_concluida: true },
+      data: { ...rest, triagem_concluida: true, data_triagem },
     });
     const points = this.pointsService.calculate(updated);
     return this.prisma.student_data.update({ where: { id }, data: { points } });
@@ -122,9 +127,10 @@ export class StudentsService {
 
   async updateConsultation(id: number, dto: UpdateConsultationDto, user: JwtPayload): Promise<student_data> {
     await this.findOne(id, user);
+    const { data_consulta, ...rest } = dto;
     return this.prisma.student_data.update({
       where: { id },
-      data: { ...dto, consulta_concluida: true },
+      data: { ...rest, data_consulta: new Date(data_consulta), consulta_concluida: true },
     });
   }
 
@@ -133,11 +139,22 @@ export class StudentsService {
     return this.prisma.student_data.update({
       where: { id },
       data: {
-        data_entrega_oculos: dto.data_entrega_oculos,
+        data_entrega_oculos: new Date(dto.data_entrega_oculos),
         responsavel_entrega_oculos: dto.responsavel_entrega_oculos,
         entrega_oculos_concluida: dto.entrega_oculos_confirmada,
-      } as never,
+      },
     });
+  }
+
+  async transfer(id: number, dto: TransferStudentDto, user: JwtPayload): Promise<student_data> {
+    const student = await this.findOne(id, user);
+    const classroom = await this.prisma.classroom.findUnique({ where: { id: dto.classroom_fk } });
+    if (!classroom) throw new NotFoundException('Turma não encontrada');
+    if (classroom.school_fk !== student.school_fk)
+      throw new BadRequestException('A turma de destino não pertence à mesma escola do aluno');
+    if (dto.classroom_fk === student.classroom_fk)
+      throw new BadRequestException('O aluno já está nesta turma');
+    return this.prisma.student_data.update({ where: { id }, data: { classroom_fk: dto.classroom_fk } });
   }
 
   async remove(id: number, user: JwtPayload): Promise<void> {

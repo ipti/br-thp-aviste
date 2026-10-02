@@ -3,6 +3,7 @@ import * as yup from 'yup';
 import { Input } from '../../../../components/ui/Input';
 import { Select } from '../../../../components/ui/Select';
 import { Button } from '../../../../components/ui/Button';
+import { isoToBr, brToIso } from '../../../../utils/formatDate';
 import type { Student } from '../../api/studentsApi';
 
 const SIM_NAO = [
@@ -25,6 +26,7 @@ const ACOMPANHAMENTOS: { key: string; label: string }[] = [
   { key: 'acomp_baixa_visao_central',    label: 'Baixa visão central' },
 ];
 
+
 const schema = yup.object({
   data_consulta: yup.string().required('Obrigatório'),
   crm_medico:    yup.string().required('Obrigatório'),
@@ -41,7 +43,7 @@ interface Props {
 export const ConsultationForm = ({ student, onSubmit, loading, onCancel }: Props) => {
   const formik = useFormik({
     initialValues: {
-      data_consulta: student.data_consulta ?? '',
+      data_consulta: isoToBr(student.data_consulta),
       crm_medico:    student.crm_medico    ?? '',
       nome_medico:   student.nome_medico   ?? '',
       spot_esferico_od:    student.spot_esferico_od    ?? '',
@@ -72,6 +74,9 @@ export const ConsultationForm = ({ student, onSubmit, loading, onCancel }: Props
       diagnostico:    student.diagnostico    ?? '',
       conduta:        student.conduta        ?? '',
       precisa_oculos: student.precisa_oculos ?? '0',
+      diagnostico_miopia:        student.diagnostico_miopia        ?? false,
+      diagnostico_hipermetropia: student.diagnostico_hipermetropia ?? false,
+      diagnostico_astigmatismo:  student.diagnostico_astigmatismo  ?? false,
       acomp_ambliopia:              student.acomp_ambliopia              ?? false,
       acomp_retinoblastoma:         student.acomp_retinoblastoma         ?? false,
       acomp_catarata_congenita:     student.acomp_catarata_congenita     ?? false,
@@ -88,7 +93,7 @@ export const ConsultationForm = ({ student, onSubmit, loading, onCancel }: Props
       observacoes_consulta:   student.observacoes_consulta   ?? '',
     },
     validationSchema: schema,
-    onSubmit,
+    onSubmit: (values) => onSubmit({ ...values, data_consulta: brToIso(values.data_consulta) }),
   });
 
   const vals = formik.values as Record<string, unknown>;
@@ -208,6 +213,20 @@ export const ConsultationForm = ({ student, onSubmit, loading, onCancel }: Props
             value={formik.values.precisa_oculos}
             onChange={(v) => formik.setFieldValue('precisa_oculos', v)}
             options={SIM_NAO} />
+        </div>
+        <div className="form-checklist form-checklist--inline">
+          {([
+            { key: 'diagnostico_miopia',        label: 'Miopia' },
+            { key: 'diagnostico_hipermetropia', label: 'Hipermetropia' },
+            { key: 'diagnostico_astigmatismo',  label: 'Astigmatismo' },
+          ] as const).map(({ key, label }) => (
+            <label key={key} className="form-check-item">
+              <input type="checkbox"
+                checked={(vals[key] as boolean) ?? false}
+                onChange={(e) => formik.setFieldValue(key, e.target.checked)} />
+              {label}
+            </label>
+          ))}
         </div>
         <div className="detail-form__grid detail-form__grid--full">
           {ta('diagnostico', 'Diagnóstico')}

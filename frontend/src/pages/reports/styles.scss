@@ -60,4 +60,109 @@
     align-items: flex-end;
     gap: $spacing-3;
   }
+
+  &__filter-trigger {
+    display: flex;
+    align-items: center;
+    gap: $spacing-2;
+    margin-bottom: $spacing-6;
+    flex-wrap: wrap;
+  }
+
+  &__filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-1;
+    padding: $spacing-1 $spacing-3;
+    background: #e0f2fe;
+    color: #0369a1;
+    border-radius: $radius-full;
+    font-size: $font-size-xs;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  &__filter-clear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    color: $color-gray-400;
+    cursor: pointer;
+    border-radius: $radius-full;
+    transition: background 0.15s, color 0.15s;
+
+    &:hover {
+      background: $color-gray-100;
+      color: $color-gray-700;
+    }
+
+    i { font-size: 12px; }
+  }
+
+  &__filter-grid {
+    display: grid;
+    grid-template-columns: 140px 1fr 1fr;
+    gap: $spacing-2 $spacing-3;
+    align-items: center;
+  }
+
+  &__filter-grid-header {
+    display: contents;
+
+    span {
+      font-size: $font-size-xs;
+      font-weight: 600;
+      color: $color-gray-400;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding-bottom: $spacing-1;
+    }
+  }
+
+  &__filter-grid-row {
+    display: contents;
+  }
+
+  &__filter-row-label {
+    font-size: $font-size-sm;
+    font-weight: 500;
+    color: $color-gray-700;
+  }
+
+  &__date-input {
+    height: 36px;
+    padding: 0 $spacing-3;
+    border: 1px solid $color-gray-200;
+    border-radius: $radius-md;
+    font-size: $font-size-sm;
+    color: $color-gray-900;
+    background: $color-gray-50;
+    cursor: pointer;
+    width: 100%;
+
+    &:focus {
+      outline: none;
+      border-color: $color-brand-primary;
+      box-shadow: 0 0 0 3px rgba($color-brand-primary, 0.12);
+      background: $color-white;
+    }
+  }
+
+  &__modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: $spacing-2;
+  }
+
+  &__filter-schools {
+    margin-top: $spacing-5;
+    padding-top: $spacing-5;
+    padding-bottom: $spacing-2;
+    border-top: 1px solid $color-gray-100;
+  }
+
 }

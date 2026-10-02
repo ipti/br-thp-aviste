@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { pdf } from '@react-pdf/renderer';
-import { reportsApi, type SchoolReport } from './api/reportsApi';
+import { reportsApi, type SchoolReport, type ReportFilter } from './api/reportsApi';
 import { useConsultations } from '../consultations/hooks/useConsultations';
 import { useSchools } from '../schools/hooks/useSchools';
 import { Table } from '../../components/ui/Table';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Select';
+import { Modal } from '../../components/ui/Modal';
+import { FormField } from '../../components/ui/FormField';
+import { MultiSelect } from 'primereact/multiselect';
 import type { DocumentProps } from '@react-pdf/renderer';
 import { GeneralReportPDF } from './components/pdf/GeneralReportPDF';
 import { ConsultationsReportPDF } from './components/pdf/ConsultationsReportPDF';
@@ -37,14 +40,52 @@ const downloadPdf = async (element: React.ReactElement<DocumentProps>, filename:
   URL.revokeObjectURL(url);
 };
 
+
 export const ReportsDashboard = () => {
   const [consultSchoolId, setConsultSchoolId] = useState<number | null>(null);
   const [exportingGeneral, setExportingGeneral] = useState(false);
   const [exportingConsult, setExportingConsult] = useState(false);
 
+  // Date filter state
+  const [startDate,    setStartDate]    = useState('');
+  const [endDate,      setEndDate]      = useState('');
+  const [triagemStart, setTriagemStart] = useState('');
+  const [triagemEnd,   setTriagemEnd]   = useState('');
+  const [consultaStart,setConsultaStart]= useState('');
+  const [consultaEnd,  setConsultaEnd]  = useState('');
+  const [entregaStart, setEntregaStart] = useState('');
+  const [entregaEnd,   setEntregaEnd]   = useState('');
+  const [selectedSchoolIds, setSelectedSchoolIds] = useState<number[]>([]);
+  const [appliedFilter, setAppliedFilter] = useState<ReportFilter | undefined>(undefined);
+  const [showFilterModal, setShowFilterModal] = useState(false);
+
+  const anyFilter = startDate || triagemStart || consultaStart || entregaStart || selectedSchoolIds.length > 0;
+
+  const handleApplyFilter = () => {
+    const f: ReportFilter = {};
+    if (startDate && endDate)        { f.startDate = startDate; f.endDate = endDate; }
+    if (triagemStart && triagemEnd)  { f.triagemStart = triagemStart; f.triagemEnd = triagemEnd; }
+    if (consultaStart && consultaEnd){ f.consultaStart = consultaStart; f.consultaEnd = consultaEnd; }
+    if (entregaStart && entregaEnd)  { f.entregaStart = entregaStart; f.entregaEnd = entregaEnd; }
+    if (selectedSchoolIds.length)    { f.schoolIds = selectedSchoolIds; }
+    setAppliedFilter(Object.keys(f).length ? f : undefined);
+    setShowFilterModal(false);
+  };
+
+  const handleClearFilter = () => {
+    setStartDate(''); setEndDate('');
+    setTriagemStart(''); setTriagemEnd('');
+    setConsultaStart(''); setConsultaEnd('');
+    setEntregaStart(''); setEntregaEnd('');
+    setSelectedSchoolIds([]);
+    setAppliedFilter(undefined);
+    setShowFilterModal(false);
+  };
+
+
   const { data: generalData = [], isLoading: loadingGeneral } = useQuery({
-    queryKey: ['reports', 'general'],
-    queryFn: reportsApi.general,
+    queryKey: ['reports', 'general', appliedFilter],
+    queryFn: () => reportsApi.general(appliedFilter),
   });
   const { data: consultData = [], isLoading: loadingConsult } = useConsultations(consultSchoolId ?? undefined);
   const { data: schools = [] } = useSchools();
@@ -89,6 +130,100 @@ export const ReportsDashboard = () => {
   return (
     <div className="reports-page">
       <h1 className="page-title">Relatórios</h1>
+
+      {/* Botão de filtro */}
+      <div className="reports-page__filter-trigger">
+        <Button
+          label="Filtrar"
+          icon={appliedFilter ? 'pi pi-filter-fill' : 'pi pi-filter'}
+          variant={appliedFilter ? 'primary' : 'secondary'}
+          size="sm"
+          onClick={() => setShowFilterModal(true)}
+        />
+        {appliedFilter && (
+          <>
+            {appliedFilter.startDate && (
+              <span className="reports-page__filter-chip">
+                Cadastro: {appliedFilter.startDate.split('-').reverse().join('/')} – {appliedFilter.endDate!.split('-').reverse().join('/')}
+              </span>
+            )}
+            {appliedFilter.triagemStart && (
+              <span className="reports-page__filter-chip">
+                Triagem: {appliedFilter.triagemStart.split('-').reverse().join('/')} – {appliedFilter.triagemEnd!.split('-').reverse().join('/')}
+              </span>
+            )}
+            {appliedFilter.consultaStart && (
+              <span className="reports-page__filter-chip">
+                Consulta: {appliedFilter.consultaStart.split('-').reverse().join('/')} – {appliedFilter.consultaEnd!.split('-').reverse().join('/')}
+              </span>
+            )}
+            {appliedFilter.entregaStart && (
+              <span className="reports-page__filter-chip">
+                Entrega: {appliedFilter.entregaStart.split('-').reverse().join('/')} – {appliedFilter.entregaEnd!.split('-').reverse().join('/')}
+              </span>
+            )}
+            {appliedFilter.schoolIds?.map((id) => (
+              <span key={id} className="reports-page__filter-chip">
+                {schools.find((s) => s.id === id)?.name ?? `Escola ${id}`}
+              </span>
+            ))}
+            <button className="reports-page__filter-clear" onClick={handleClearFilter} title="Remover todos os filtros">
+              <i className="pi pi-times" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Modal de filtro */}
+      <Modal
+        visible={showFilterModal}
+        onHide={() => setShowFilterModal(false)}
+        title="Filtrar por período"
+        width="560px"
+        footer={
+          <div className="reports-page__modal-footer">
+            <Button label="Limpar" icon="pi pi-times" size="sm" variant="secondary" onClick={handleClearFilter} />
+            <Button label="Aplicar" icon="pi pi-check" size="sm" disabled={!anyFilter} onClick={handleApplyFilter} />
+          </div>
+        }
+      >
+        <div className="reports-page__filter-grid">
+          <div className="reports-page__filter-grid-header">
+            <span />
+            <span>Início</span>
+            <span>Fim</span>
+          </div>
+          {([
+            { label: 'Cadastro do aluno',  start: startDate,    end: endDate,      setStart: setStartDate,    setEnd: setEndDate },
+            { label: 'Triagem visual',     start: triagemStart, end: triagemEnd,   setStart: setTriagemStart, setEnd: setTriagemEnd },
+            { label: 'Consulta médica',    start: consultaStart,end: consultaEnd,  setStart: setConsultaStart,setEnd: setConsultaEnd },
+            { label: 'Entrega de óculos',  start: entregaStart, end: entregaEnd,   setStart: setEntregaStart, setEnd: setEntregaEnd },
+          ] as const).map((row) => (
+            <div key={row.label} className="reports-page__filter-grid-row">
+              <span className="reports-page__filter-row-label">{row.label}</span>
+              <input type="date" className="reports-page__date-input"
+                value={row.start} onChange={(e) => row.setStart(e.target.value)} />
+              <input type="date" className="reports-page__date-input"
+                value={row.end} min={row.start} onChange={(e) => row.setEnd(e.target.value)} />
+            </div>
+          ))}
+        </div>
+
+        {schools.length > 0 && (
+          <div className="reports-page__filter-schools">
+            <FormField label="Escolas">
+              <MultiSelect
+                value={selectedSchoolIds}
+                onChange={(e) => setSelectedSchoolIds(e.value as number[])}
+                options={schools.map((s) => ({ label: s.name, value: s.id }))}
+                placeholder="Todas as escolas"
+                display="chip"
+                style={{ width: '100%' }}
+              />
+            </FormField>
+          </div>
+        )}
+      </Modal>
 
       {/* KPIs */}
       <div className="reports-page__kpis">

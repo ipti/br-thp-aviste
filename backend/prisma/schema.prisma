@@ -144,6 +144,7 @@ model student_data {
   test_mancha_branca        String? @db.VarChar(1)
   atendimento_oftalmologico_previo String? @db.VarChar(1) // "0"=não | "1"=sim
   observacao_triagem               String? @db.Text
+  data_triagem                     DateTime?
 
   // Receita de óculos
   receita_esferico_od   String? @db.VarChar(20)
@@ -156,7 +157,7 @@ model student_data {
   receita_dp            String? @db.VarChar(20)
 
   // Dados da consulta médica
-  data_consulta String? @db.VarChar(20)
+  data_consulta DateTime?
   crm_medico    String? @db.VarChar(50)
   nome_medico   String? @db.VarChar(200)
 
@@ -196,9 +197,12 @@ model student_data {
   motilidade_ocular String? @db.Text
 
   // Consulta — Diagnóstico e conduta
-  diagnostico    String? @db.Text
-  conduta        String? @db.Text
-  precisa_oculos String? @db.VarChar(1) // "0"=não | "1"=sim
+  diagnostico               String? @db.Text
+  conduta                   String? @db.Text
+  precisa_oculos            String? @db.VarChar(1) // "0"=não | "1"=sim
+  diagnostico_miopia        Boolean @default(false)
+  diagnostico_hipermetropia Boolean @default(false)
+  diagnostico_astigmatismo  Boolean @default(false)
 
   // Consulta — Acompanhamento
   acomp_ambliopia              Boolean @default(false)
@@ -217,7 +221,7 @@ model student_data {
   observacoes_consulta         String? @db.Text
 
   // Dados da entrega de óculos
-  data_entrega_oculos        String? @db.VarChar(20)
+  data_entrega_oculos        DateTime?
   responsavel_entrega_oculos String? @db.VarChar(200)
 
   // Pontuação e status do fluxo
