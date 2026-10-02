@@ -10,6 +10,10 @@ export interface ConsultationItem {
   birthday: string;
   points: number;
   priority: string;
+  precisaOculos?: string | null;
+  recebiuOculos: boolean;
+  acuidadeDireito?: string | null;
+  acuidadeEsquerdo?: string | null;
 }
 
 export const consultationsApi = {

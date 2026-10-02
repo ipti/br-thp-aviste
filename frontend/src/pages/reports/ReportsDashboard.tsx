@@ -315,6 +315,38 @@ export const ReportsDashboard = () => {
             { field: 'studentName', header: 'Aluno' },
             { field: 'birthday',    header: 'Nascimento',  width: '120px' },
             {
+              field: 'acuidadeDireito',
+              header: 'Acuidade OD',
+              align: 'center' as const,
+              width: '110px',
+              body: (r: ConsultationItem & { _num: number }) => <span>{r.acuidadeDireito ?? '—'}</span>,
+            },
+            {
+              field: 'acuidadeEsquerdo',
+              header: 'Acuidade OE',
+              align: 'center' as const,
+              width: '110px',
+              body: (r: ConsultationItem & { _num: number }) => <span>{r.acuidadeEsquerdo ?? '—'}</span>,
+            },
+            {
+              field: 'precisaOculos',
+              header: 'Precisa óculos',
+              align: 'center' as const,
+              width: '120px',
+              body: (r: ConsultationItem & { _num: number }) => (
+                <span>{r.precisaOculos === '1' ? 'Sim' : r.precisaOculos === '0' ? 'Não' : '—'}</span>
+              ),
+            },
+            {
+              field: 'recebiuOculos',
+              header: 'Recebeu óculos',
+              align: 'center' as const,
+              width: '130px',
+              body: (r: ConsultationItem & { _num: number }) => (
+                <Badge label={r.recebiuOculos ? 'Sim' : 'Não'} variant={r.recebiuOculos ? 'success' : 'neutral'} />
+              ),
+            },
+            {
               field: 'priority',
               header: 'Prioridade',
               width: '130px',

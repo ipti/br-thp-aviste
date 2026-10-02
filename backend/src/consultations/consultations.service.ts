@@ -6,6 +6,15 @@ import { getAllowedSchoolIds } from '../common/access/school-access';
 
 const THRESHOLD = 5;
 
+const ACUIDADE_LABEL: Record<string, string> = {
+  '1': '20/100', '2': '20/63', '3': '20/50', '4': '20/40',
+  '5': '20/32',  '6': '20/25', '7': '20/20',
+  'nenhum': 'Nenhum',
+};
+
+const resolveAcuidade = (v: string | null): string | null =>
+  v ? (ACUIDADE_LABEL[v] ?? v) : null;
+
 const resolvePriority = (points: number): string => {
   if (points >= 10) return 'Máxima';
   if (points >= 5) return 'Média';
@@ -46,6 +55,10 @@ export class ConsultationsService {
       birthday: r.birthday,
       points: r.points,
       priority: resolvePriority(r.points),
+      precisaOculos: r.precisa_oculos,
+      recebiuOculos: r.entrega_oculos_concluida,
+      acuidadeDireito: resolveAcuidade(r.acuidade_triagem_direito),
+      acuidadeEsquerdo: resolveAcuidade(r.acuidade_triagem_esquerdo),
     }));
   }
 }

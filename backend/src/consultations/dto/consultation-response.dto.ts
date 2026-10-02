@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class ConsultationItemDto {
   @ApiProperty() schoolId: number;
@@ -10,4 +10,8 @@ export class ConsultationItemDto {
   @ApiProperty() birthday: string;
   @ApiProperty() points: number;
   @ApiProperty() priority: string;
+  @ApiPropertyOptional() precisaOculos?: string | null;
+  @ApiProperty() recebiuOculos: boolean;
+  @ApiPropertyOptional() acuidadeDireito?: string | null;
+  @ApiPropertyOptional() acuidadeEsquerdo?: string | null;
 }
