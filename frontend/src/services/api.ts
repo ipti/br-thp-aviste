@@ -14,7 +14,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err: unknown) => {
-    if (axios.isAxiosError(err) && err.response?.status === 401) {
+    // 401 no próprio login é credencial inválida: deixa a tela tratar o erro
+    const isLoginRequest = axios.isAxiosError(err) && err.config?.url === '/auth/login';
+    if (axios.isAxiosError(err) && err.response?.status === 401 && !isLoginRequest) {
       useAuthStore.getState().clearSession();
       window.location.href = '/login';
     }

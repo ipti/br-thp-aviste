@@ -50,13 +50,26 @@ export class PointsService {
     if (s.test_mancha_branca === '1') score += 1;
 
     // Escala: 1=20/100 2=20/63 3=20/50 4=20/40 5=20/32 6=20/25 7=20/20
-    const LOW = ['1', '2', '3', '4'];
+    // Menores de 5 anos (na data da triagem) têm limiares mais tolerantes.
+    const underFive = this.ageAt(s.birthday, s.data_triagem ?? new Date()) < 5;
+    const LOW = underFive ? ['1', '2'] : ['1', '2', '3', '4'];
+    const MID = underFive ? ['3'] : ['5'];
     const esq = s.acuidade_triagem_esquerdo ?? '';
     const dir = s.acuidade_triagem_direito ?? '';
 
-    if (LOW.includes(esq)) score += 5; else if (esq === '5' || esq === 'nenhum') score += 2;
-    if (LOW.includes(dir)) score += 5; else if (dir === '5' || dir === 'nenhum') score += 2;
+    if (LOW.includes(esq)) score += 5; else if (MID.includes(esq)) score += 2;
+    if (LOW.includes(dir)) score += 5; else if (MID.includes(dir)) score += 2;
 
     return score;
+  }
+
+  /** Idade em anos completos na data de referência. birthday no formato DD/MM/YYYY. */
+  private ageAt(birthday: string, ref: Date): number {
+    const [d, m, y] = birthday.split('/').map(Number);
+    if (!d || !m || !y) return Infinity;
+    let age = ref.getFullYear() - y;
+    const mo = ref.getMonth() - (m - 1);
+    if (mo < 0 || (mo === 0 && ref.getDate() < d)) age--;
+    return age;
   }
 }
