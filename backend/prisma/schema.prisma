@@ -57,6 +57,18 @@ model user_school {
 }
 
 model classroom {
+  meuben_id Int? @unique
+  meuben_project Int?
+  meuben_name String? @db.VarChar(200)
+  meuben_source_name String? @db.VarChar(200)
+  meuben_source_year String? @db.VarChar(10)
+  meuben_year Int?
+  meuben_synced_hash String? @db.VarChar(64)
+  meuben_synced_at DateTime?
+  meuben_sync_error String? @db.Text
+  meuben_lock String? @db.VarChar(36)
+  meuben_lock_until DateTime?
+
   id        Int            @id @default(autoincrement())
   name      String         @db.VarChar(200)
   year      String?        @db.VarChar(10)
@@ -71,6 +83,9 @@ model classroom {
 }
 
 model student_data {
+  meuben_id Int?
+  meuben_thp_id String? @db.VarChar(100)
+
   id           Int @id @default(autoincrement())
   classroom_fk Int
   school_fk    Int

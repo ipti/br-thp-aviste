@@ -1,9 +1,10 @@
+import { MigrationSyncService } from './migration-sync.service';
 import { Module } from '@nestjs/common';
 import { MigrationService } from './migration.service';
 import { MigrationController } from './migration.controller';
 
 @Module({
   controllers: [MigrationController],
-  providers: [MigrationService],
+  providers: [MigrationService, MigrationSyncService],
 })
 export class MigrationModule {}

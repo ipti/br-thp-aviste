@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  ConflictException,
+  NotFoundException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -14,15 +16,17 @@ import { PostMigrationDto } from './dto/post-migration.dto';
 export class MigrationService {
   private readonly logger = new Logger(MigrationService.name);
   private readonly token: string;
-  private readonly baseUrl = 'https://br-thp-meuben.azurewebsites.net/migration-bff';
+  private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
   private readonly inFlightByKey = new Map<string, Promise<unknown>>();
 
   constructor(private readonly prisma: PrismaService, configService: ConfigService) {
     this.token = configService.getOrThrow<string>('MIGRATION_TOKEN');
-    this.timeoutMs = Number(configService.get<string>('MIGRATION_TIMEOUT_MS') ?? 10000);
-    this.maxRetries = Number(configService.get<string>('MIGRATION_MAX_RETRIES') ?? 2);
+    const host = configService.getOrThrow<string>('MIGRATION_BASE_URL').replace(/\/+$/, '');
+    this.baseUrl = `${host}/migration-bff`;
+    this.timeoutMs = Math.min(60000, Math.max(1000, Number(configService.get<string>('MIGRATION_TIMEOUT_MS')) || 10000));
+    this.maxRetries = Math.min(3, Math.max(0, Number(configService.get<string>('MIGRATION_MAX_RETRIES') ?? 2) || 0));
   }
 
   async getProjects(): Promise<unknown> {
@@ -117,13 +121,14 @@ export class MigrationService {
     }
   }
 
-  private mapStudent(
+  mapStudent(
     record: student_data,
+    syncing = false,
   ):
     | {
         name: string;
         birthday: string;
-        cpf: string;
+        cpf: string | null;
         sex: number;
         color_race: number;
         deficiency: boolean;
@@ -145,10 +150,10 @@ export class MigrationService {
     if (!birthday) errors.push('birthday');
 
     const cpf = this.sanitizeCpf(record.cpf);
-    if (!cpf) errors.push('cpf');
+    if (!syncing && !cpf) errors.push('cpf');
 
     const sex = this.toInteger(record.sex);
-    if (sex === null) errors.push('sex');
+    if (sex !== 0 && sex !== 1) errors.push('sex');
 
     const colorRace = this.toInteger(record.color_race);
     if (colorRace === null) errors.push('color_race');
@@ -157,7 +162,7 @@ export class MigrationService {
     if (zone === null) errors.push('zone');
 
     // Validação por maioridade — só quando birthday é válido
-    if (birthday) {
+    if (birthday && !syncing) {
       const minor = this.isMinor(record.birthday);
       if (minor) {
         if (!record.responsable_name?.trim()) errors.push('responsable_name');
@@ -172,7 +177,7 @@ export class MigrationService {
     if (
       errors.length > 0 ||
       !birthday ||
-      !cpf ||
+      (!syncing && !cpf) ||
       sex === null ||
       colorRace === null ||
       zone === null
@@ -184,7 +189,7 @@ export class MigrationService {
       name,
       birthday,
       cpf,
-      sex,
+      sex: sex + 1,
       color_race: colorRace,
       deficiency: Boolean(record.deficiency ?? false),
       zone,
@@ -250,6 +255,34 @@ export class MigrationService {
     return `${match[3]}-${match[2]}-${match[1]}`;
   }
 
+  async lookup(payload: unknown): Promise<{ status: string; idClassroom: number | null }> {
+    try {
+      const response = await this.requestWithRetry(() => axios.post(
+        this.baseUrl + '/classroom/lookup', payload,
+        { params: { token: this.token }, timeout: this.timeoutMs },
+      ));
+      return response.data;
+    } catch (error) {
+      this.logExternalError('sendStudents', error);
+      this.throwMappedExternalError(error, 'Falha ao localizar turma no Meuben');
+    }
+  }
+
+  async sync(id: number, payload: unknown): Promise<{
+    idClassroom: number; registration: Array<{ id: number; thp_id: string }>;
+  }> {
+    try {
+      const response = await this.requestWithRetry(() => axios.put(
+        this.baseUrl + '/classroom/' + id + '/sync', payload,
+        { params: { token: this.token }, timeout: this.timeoutMs },
+      ));
+      return response.data;
+    } catch (error) {
+      this.logExternalError('sendStudents', error);
+      this.throwMappedExternalError(error, 'Falha ao sincronizar turma no Meuben');
+    }
+  }
+
   private async sendWithResilience(payload: {
     project: number;
     name: string;
@@ -257,7 +290,7 @@ export class MigrationService {
     registration: Array<{
       name: string;
       birthday: string;
-      cpf: string;
+      cpf: string | null;
       sex: number;
       color_race: number;
       deficiency: boolean;
@@ -273,25 +306,25 @@ export class MigrationService {
   }): Promise<unknown> {
     try {
       const response = await this.requestWithRetry(() =>
-        axios.post(`${this.baseUrl}?token=${this.token}`, payload, { timeout: this.timeoutMs }),
+        axios.post(this.baseUrl, payload, { params: { token: this.token }, timeout: this.timeoutMs }),
+        0,
       );
       return response.data;
     } catch (error) {
       this.logExternalError('sendStudents', error);
-      console.log(error)
       this.throwMappedExternalError(error, 'Falha ao enviar dados para o MeuBen');
     }
   }
 
-  private async requestWithRetry<T>(request: () => Promise<AxiosResponse<T>>): Promise<AxiosResponse<T>> {
+  private async requestWithRetry<T>(request: () => Promise<AxiosResponse<T>>, retries = this.maxRetries): Promise<AxiosResponse<T>> {
     let lastError: unknown;
 
-    for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
       try {
         return await request();
       } catch (error) {
         lastError = error;
-        if (!this.isTransientError(error) || attempt === this.maxRetries) break;
+        if (!this.isTransientError(error) || attempt === retries) break;
         const backoffMs = 250 * (attempt + 1);
         await this.sleep(backoffMs);
       }
@@ -316,6 +349,10 @@ export class MigrationService {
 
     const status = error.response?.status;
 
+    if (status === 409) {
+      throw new ConflictException('Conflito no Meuben: confira os identificadores e o projeto da turma e tente novamente');
+    }
+    if (status === 404) throw new NotFoundException('Turma ou aluno nao encontrado no Meuben');
     if (status === 400) {
       throw new BadRequestException('Dados rejeitados pela integracao externa. Revise os dados e tente novamente');
     }

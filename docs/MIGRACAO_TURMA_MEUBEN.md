@@ -152,3 +152,37 @@ Permitir migrar uma turma local para o MeuBen com rastreabilidade, validacao for
 - Confirmar tabela oficial de dominio para `sex`, `color_race` e `zone`.
 - Definir politica final para estudante com dado obrigatorio invalido.
 - Definir comportamento oficial para turma sem estudantes.
+
+
+## 10. Sincronizacao continua com o MeuBen (novembro de 2026)
+
+Contrato conferido em https://br-thp-meuben.azurewebsites.net/api-docs-json.
+
+- Nova rota interna ADMIN: PUT /migration/sync, com o mesmo corpo do envio inicial e idClassroom opcional (ID externo). O id continua sendo o ID LOCAL da turma.
+- A interface oferece **Vincular e sincronizar MeuBen** para turmas antigas, usando o vinculo salvo ou POST /migration-bff/classroom/lookup automaticamente. O formulario nao solicita digitacao do ID externo; quando existente, exibe o ID salvo apenas para consulta. Somente MATCHED permite vinculo automatico; NOT_FOUND, AMBIGUOUS e REVIEW_REQUIRED exigem conferencia do projeto, nome, ano e alunos e nao criam turmas nesta rota. O idClassroom opcional permanece disponivel na API para recuperacao administrativa.
+- **Migrar nova turma** conserva o envio inicial. Antes de criar, consulta lookup; ambiguidades bloqueiam criacao. A criacao POST nao e repetida automaticamente apos timeout. O ID retornado e salvo antes da primeira sincronizacao.
+- Turmas vinculadas usam PUT /migration-bff/classroom/{idClassroom}/sync. O projeto fica fixo. Nunca envie o ID local como ID externo.
+- O botao **Sincronizar MeuBen** permite envio manual a qualquer momento. Automaticamente, o servidor inicia uma verificacao diaria a meia-noite no fuso America/Sao_Paulo, mesmo com a pagina fechada. O processamento das turmas e sequencial. Nao ha verificacao a cada 15 segundos nem envio imediato ao iniciar o backend. O servidor precisa estar ativo no horario agendado; um horario perdido durante indisponibilidade nao e recuperado na inicializacao.
+- Cada envio contem TODOS os alunos atuais da turma, em ordem de ID local. Uma turma vazia envia registration: [], removendo somente suas matriculas no MeuBen.
+- O hash do ultimo payload confirmado evita chamadas sem mudancas. Falhas ficam pendentes no banco para tentativa pelo botao ou na proxima verificacao diaria, inclusive apos reinicio. Erros e data do ultimo envio aparecem na tela.
+- id e thp_id retornados sao salvos por posicao em student_data.meuben_id/meuben_thp_id e acompanham o aluno nas transferencias. Alunos sem CPF sao aceitos na sincronizacao. Nome e nascimento invalidos bloqueiam a lista inteira antes do envio.
+- Campos locais anulaveis sao enviados como null para refletir limpezas da origem. Campos exclusivos do MeuBen (por exemplo avatar e status de matricula) sao omitidos e preservados. Nao se enviam dados clinicos.
+- Sexo local 0/1 e convertido para o dominio 1/2 documentado no MeuBen. Os demais dominios conservam o mapeamento existente.
+- Nome/ano personalizados no envio sao mantidos ate uma alteracao correspondente na turma local; alteracoes posteriores locais passam a ser enviadas automaticamente.
+- Um lease no banco impede sincronizacoes simultaneas da mesma turma, inclusive entre processos. Expira apos 30 minutos se o processo morrer. Conflitos externos preservam HTTP 409 e nao confirmam o snapshot.
+- A exclusao da turma local inteira nao e propagada como exclusao da turma remota. Para esvaziar matriculas, remova os alunos mantendo a turma vinculada ate confirmar o envio vazio.
+
+### Ativacao
+
+1. Configurar MIGRATION_BASE_URL e MIGRATION_TOKEN no backend (o token nunca vai ao frontend).
+2. No diretorio backend, executar npm run prisma:migrate e npm run prisma:generate antes de iniciar a versao atualizada.
+3. Publicar backend/frontend. Vincular cada turma ja migrada uma vez pela interface; o codigo antigo nao guardava os IDs externos.
+4. Conferir ultimo envio/pendencias na turma. Nenhum vinculo com turmas antigas e presumido sem lookup ou ID informado.
+
+### Verificacao local
+
+- npm --prefix backend run build
+- node --test backend/test/migration-sync.test.cjs
+- npm --prefix frontend run build
+
+Os testes usam banco e transporte simulados, sem acessar alunos reais ou modificar o MeuBen. A migration SQL nao e aplicada automaticamente pelos testes.

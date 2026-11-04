@@ -322,3 +322,138 @@
     font-weight: 600;
   }
 }
+
+
+// Keep the classroom name readable while secondary actions live in a popup.
+.classroom-detail {
+  &__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: $spacing-2;
+    min-height: 42px;
+    padding: $spacing-2 $spacing-4;
+    margin-bottom: $spacing-4;
+    border: 1px solid $color-gray-200;
+    border-radius: $radius-md;
+    background: $color-white;
+    color: $color-brand-dark;
+    font-size: $font-size-sm;
+    font-weight: 600;
+    line-height: 1;
+    transition: background $transition-fast, border-color $transition-fast;
+
+    .pi { font-size: 1rem; }
+
+    &:hover {
+      background: $color-brand-lightest;
+      border-color: $color-brand-light;
+    }
+
+    &:focus-visible { @include focus-ring; }
+  }
+
+  &__actions-trigger {
+    gap: $spacing-3;
+    min-height: 42px;
+
+    .pi { font-size: 0.875rem; }
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  &__heading {
+    flex: 1 1 16rem;
+    min-width: 0;
+
+    .page-title { overflow-wrap: anywhere; }
+  }
+
+  .page-header__actions {
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  @media (max-width: 640px) {
+    .page-header__actions {
+      width: 100%;
+      justify-content: flex-end;
+
+      > .ui-btn:first-child { flex: 1; }
+    }
+  }
+}
+
+// Popup is rendered under document.body by PrimeReact.
+.classroom-actions-menu.p-menu {
+  width: min(20rem, calc(100vw - 2rem));
+  border-radius: $radius-lg;
+  box-shadow: $shadow-lg;
+
+  padding: $spacing-2;
+  background: $color-white;
+  border: 1px solid $color-gray-200;
+
+  .p-menu-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .p-menuitem-content { border-radius: $radius-md; }
+
+  .p-menuitem-link {
+    display: flex;
+    align-items: center;
+    gap: $spacing-3;
+    min-height: 44px;
+    padding: $spacing-3;
+    border-radius: $radius-md;
+  }
+
+  .p-menuitem-icon {
+    flex: 0 0 1.25rem;
+    width: 1.25rem;
+    margin: 0;
+    font-size: 1rem;
+    text-align: center;
+  }
+
+  .p-menuitem-text {
+    flex: 1;
+    line-height: 1.4;
+    white-space: normal;
+  }
+
+  .p-menu-separator {
+    margin: $spacing-2 0;
+    border-top: 1px solid $color-gray-200;
+  }
+
+  .classroom-actions-menu__danger {
+    .p-menuitem-text,
+    .p-menuitem-icon { color: $color-danger; }
+
+    .p-menuitem-link:hover { background: $color-danger-bg; }
+  }
+}
+
+
+.classroom-detail__sync-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: $color-gray-500;
+  font-size: $font-size-xs;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: right;
+}
+
+.classroom-detail__sync-error {
+  display: block;
+  margin-top: $spacing-1;
+  color: $color-danger;
+}

@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Menu } from 'primereact/menu';
+import type { MenuItem } from 'primereact/menuitem';
 import { useFormik } from 'formik';
 import { pdf } from '@react-pdf/renderer';
 import type { DocumentProps } from '@react-pdf/renderer';
@@ -74,7 +76,10 @@ export const ClassroomDetailPage = () => {
   const navigate = useNavigate();
   const { isAdmin, isTriador } = useAuth();
 
+  const actionsMenu = useRef<Menu>(null);
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [syncOnly, setSyncOnly] = useState(true);
   const [showMigrationModal, setShowMigrationModal] = useState(false);
   const [exportingPrescriptions, setExportingPrescriptions] = useState(false);
   const [migrationErrors, setMigrationErrors] = useState<SavedMigrationErrors | null>(null);
@@ -127,17 +132,19 @@ export const ClassroomDetailPage = () => {
 
   const migrationForm = useFormik({
     initialValues: {
-      project: '',
-      name: classroom?.name ?? '',
-      year: Number(classroom?.year ?? new Date().getFullYear()),
+      project: classroom?.meuben_project ? String(classroom.meuben_project) : '',
+      name: classroom?.name === classroom?.meuben_source_name
+        ? classroom?.meuben_name ?? classroom?.name ?? '' : classroom?.name ?? '',
+      year: Number((classroom?.year === classroom?.meuben_source_year ? classroom?.meuben_year : classroom?.year) || classroom?.meuben_year || new Date().getFullYear()),
     },
-    enableReinitialize: true,
+    enableReinitialize: !showMigrationModal,
     validationSchema: migrationSchema,
     onSubmit: (values) => {
       if (sendingMigration) return;
       sendMigration(
         {
           id,
+          syncOnly: syncOnly || !!classroom?.meuben_id,
           project: Number(values.project),
           name: values.name.trim(),
           year: Number(values.year),
@@ -158,6 +165,12 @@ export const ClassroomDetailPage = () => {
       );
     },
   });
+
+  useEffect(() => {
+    if (showMigrationModal) migrationForm.resetForm();
+    // Reset to the latest initial values only when opening the modal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showMigrationModal]);
 
   const handleClearMigrationErrors = () => {
     migrationErrorsStorage.clear(id);
@@ -196,23 +209,52 @@ export const ClassroomDetailPage = () => {
     return <div className="loading-center"><i className="pi pi-spin pi-spinner" /></div>;
   }
 
+  const actionItems: MenuItem[] = [
+    {
+      label: exportingPrescriptions ? 'Gerando receitas…' : 'Gerar receitas PDF',
+      icon: exportingPrescriptions ? 'pi pi-spin pi-spinner' : 'pi pi-file-pdf',
+      disabled: exportingPrescriptions || !students.some((student) => student.receita_oculos_concluida),
+      command: () => { void handleExportClassroomPrescriptions(); },
+    },
+    { label: 'Editar turma', icon: 'pi pi-pencil', command: () => setShowEditModal(true) },
+    ...(isAdmin ? [
+      { separator: true },
+      {
+        label: classroom?.meuben_id ? 'Sincronizar MeuBen' : 'Vincular e sincronizar MeuBen',
+        icon: 'pi pi-sync',
+        command: () => { setSyncOnly(true); setShowMigrationModal(true); },
+      },
+      ...(!classroom?.meuben_id ? [{
+        label: 'Migrar nova turma', icon: 'pi pi-send',
+        command: () => { setSyncOnly(false); setShowMigrationModal(true); },
+      }] : []),
+      { separator: true },
+      {
+        label: 'Excluir turma', icon: 'pi pi-trash', className: 'classroom-actions-menu__danger',
+        command: handleDeleteClassroom,
+      },
+    ] : []),
+  ];
+
   const title = classroom
     ? [classroom.school?.name, classroom.name, classroom.year].filter(Boolean).join(' | ')
     : '';
 
   return (
     <div className="classroom-detail">
-      <div className="page-header">
-        <button
-          className="btn-back"
+      <button
+          className="classroom-detail__back"
+          aria-label="Voltar para a escola"
           onClick={() =>
             navigate(classroom?.school_fk ? `/escolas/${classroom.school_fk}` : '/escolas')
           }
           type="button"
         >
-          <i className="pi pi-arrow-left" />
+          <i className="pi pi-arrow-left" aria-hidden="true" />
+          <span>Voltar</span>
         </button>
-        <div style={{ flex: 1 }}>
+      <div className="page-header">
+        <div className="classroom-detail__heading">
           <h1 className="page-title" style={{ marginBottom: 4 }}>{title}</h1>
           <p className="classroom-detail__subtitle">Ano da Turma</p>
         </div>
@@ -225,32 +267,50 @@ export const ClassroomDetailPage = () => {
             />
           )}
           {(isAdmin || isTriador) && (
-            <Button
-              label="Gerar Receitas PDF"
-              variant="secondary"
-              size="sm"
-              icon="pi pi-file-pdf"
-              onClick={handleExportClassroomPrescriptions}
-              loading={exportingPrescriptions}
-              disabled={!students.some((s) => s.receita_oculos_concluida)}
-            />
-          )}
-          {(isAdmin || isTriador) && (
-            <Button label="Editar" variant="ghost" size="sm" onClick={() => setShowEditModal(true)} icon="pi pi-pencil" />
-          )}
-          {isAdmin && (
-            <Button
-              label="Migrar MeuBen"
-              variant="secondary"
-              size="sm"
-              icon="pi pi-send"
-              onClick={() => setShowMigrationModal(true)}
-            />
-          )}
-          {isAdmin && (
-            <Button label="Excluir" variant="danger" size="sm" onClick={handleDeleteClassroom} icon="pi pi-trash" />
+            <>
+              <Menu
+                ref={actionsMenu}
+                id="classroom-actions-menu"
+                model={actionItems}
+                popup
+                popupAlignment="right"
+                className="classroom-actions-menu"
+                aria-label="Ações da turma"
+                onShow={() => setActionsMenuOpen(true)}
+                onHide={() => setActionsMenuOpen(false)}
+              />
+              <button
+                type="button"
+                className="ui-btn ui-btn--secondary ui-btn--md classroom-detail__actions-trigger"
+                aria-label="Ações da turma"
+                aria-haspopup="menu"
+                aria-controls="classroom-actions-menu"
+                aria-expanded={actionsMenuOpen}
+                onClick={(event) => actionsMenu.current?.toggle(event)}
+              >
+                <span>Ações</span>
+                <i className="pi pi-chevron-down" aria-hidden="true" />
+              </button>
+            </>
           )}
         </div>
+        {isAdmin && classroom?.meuben_id && (
+          <p
+            className="classroom-detail__sync-status"
+            role="status"
+            title={
+              'Turma MeuBen #' + classroom.meuben_id +
+              ' · Verificação diária à meia-noite (horário de São Paulo)'
+            }
+          >
+            <span>MeuBen{classroom.meuben_synced_at
+              ? ' · Último envio: ' + formatErrorTimestamp(classroom.meuben_synced_at)
+              : ' · Aguardando sincronização'}</span>
+            {classroom.meuben_sync_error && (
+              <span className="classroom-detail__sync-error">{classroom.meuben_sync_error}</span>
+            )}
+          </p>
+        )}
       </div>
 
       {isAdmin && migrationErrors && migrationErrors.students.length > 0 && (
@@ -346,10 +406,23 @@ export const ClassroomDetailPage = () => {
           if (sendingMigration) return;
           setShowMigrationModal(false);
         }}
-        title="Migrar Turma para MeuBen"
+        title={syncOnly || classroom?.meuben_id ? "Sincronizar turma com MeuBen" : "Migrar nova turma para MeuBen"}
       >
         <form onSubmit={migrationForm.handleSubmit} noValidate>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <p>A lista completa de alunos será enviada. Alunos ausentes serão desvinculados desta turma no MeuBen.
+              Após o primeiro envio, alterações serão verificadas diariamente à meia-noite (horário de São Paulo). Você também pode sincronizar pelo botão a qualquer momento.
+              {students.length === 0 && ' A turma está vazia: todas as matrículas no MeuBen serão removidas.'}
+            </p>
+            {classroom?.meuben_id ? (
+              <p>Turma vinculada no MeuBen: <strong>#{classroom.meuben_id}</strong>.
+                O vínculo salvo será usado automaticamente.
+              </p>
+            ) : syncOnly && (
+              <p>A turma será localizada automaticamente no MeuBen ao sincronizar.
+                O vínculo será salvo para os próximos envios.
+              </p>
+            )}
             <div className="ui-input">
               <label htmlFor="migration-project" className="ui-input__label">
                 Projeto
@@ -361,7 +434,7 @@ export const ClassroomDetailPage = () => {
                 value={migrationForm.values.project}
                 onChange={(e) => migrationForm.setFieldValue('project', e.target.value)}
                 onBlur={() => migrationForm.setFieldTouched('project', true)}
-                disabled={loadingProjects || sendingMigration}
+                disabled={loadingProjects || sendingMigration || !!classroom?.meuben_id}
               >
                 <option value="">Selecione um projeto</option>
                 {projects.map((project) => (
@@ -432,7 +505,7 @@ export const ClassroomDetailPage = () => {
                 onClick={() => setShowMigrationModal(false)}
                 disabled={sendingMigration}
               />
-              <Button label="Migrar" type="submit" loading={sendingMigration} />
+              <Button label={syncOnly || classroom?.meuben_id ? "Sincronizar" : "Migrar"} type="submit" loading={sendingMigration} />
             </div>
           </div>
         </form>

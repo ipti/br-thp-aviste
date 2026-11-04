@@ -3,6 +3,13 @@ import { Type } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Matches, Min } from 'class-validator';
 
 export class PostMigrationDto {
+  @ApiProperty({ description: 'ID no Meuben para vincular uma turma ja migrada', required: false })
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  idClassroom?: number;
+
   @ApiProperty({ description: 'ID do projeto no meuben', example: 123 })
   @Type(() => Number)
   @IsInt()

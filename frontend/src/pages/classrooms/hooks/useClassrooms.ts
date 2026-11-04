@@ -64,10 +64,14 @@ export const useMigrationProjects = (enabled: boolean) =>
     enabled,
   });
 
-export const useSendMigration = () =>
-  useMutation({
-    mutationFn: (payload: SendMigrationPayload) => classroomsApi.sendMigration(payload),
+export const useSendMigration = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ syncOnly, ...payload }: SendMigrationPayload & { syncOnly?: boolean }) =>
+      syncOnly ? classroomsApi.syncMigration(payload) : classroomsApi.sendMigration(payload),
     onSuccess: () => {
-      toastService.success('Turma migrada com sucesso para o MeuBen');
+      qc.invalidateQueries({ queryKey: ['classrooms'] });
+      toastService.success('Turma sincronizada com o MeuBen. Verificação diária à meia-noite ativada');
     },
   });
+};

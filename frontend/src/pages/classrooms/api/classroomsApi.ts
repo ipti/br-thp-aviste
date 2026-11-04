@@ -5,6 +5,14 @@ export interface Classroom {
   name: string;
   year?: string;
   school_fk: number;
+  meuben_id?: number | null;
+  meuben_project?: number | null;
+  meuben_name?: string | null;
+  meuben_source_name?: string | null;
+  meuben_source_year?: string | null;
+  meuben_year?: number | null;
+  meuben_synced_at?: string | null;
+  meuben_sync_error?: string | null;
   school?: { id: number; name: string };
 }
 
@@ -75,6 +83,9 @@ export const classroomsApi = {
 
   getMigrationProjects: (): Promise<MigrationProject[]> =>
     api.get<MigrationProject[]>('/migration/projects').then((r) => r.data),
+
+  syncMigration: (payload: SendMigrationPayload): Promise<unknown> =>
+    api.put('/migration/sync', payload).then((r) => r.data),
 
   sendMigration: (payload: SendMigrationPayload): Promise<unknown> =>
     api.post('/migration/send', payload).then((r) => r.data),
