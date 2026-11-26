@@ -186,3 +186,56 @@ Contrato conferido em https://br-thp-meuben.azurewebsites.net/api-docs-json.
 - npm --prefix frontend run build
 
 Os testes usam banco e transporte simulados, sem acessar alunos reais ou modificar o MeuBen. A migration SQL nao e aplicada automaticamente pelos testes.
+
+
+## 11. Consulta de termos no Aviste (26/11/2026)
+
+A consulta usa os endpoints documentados em integracao-consulta-termos-meuben.md do projeto Meuben. E independente do envio/sincronizacao de matriculas e nao tem job diario. Nenhum termo, cadastro remoto ou matricula e criado/alterado por estas rotas.
+
+### Rotas internas e acesso
+
+- GET /terms/classrooms/:id e GET /terms/students/:id: consulta automatica para usuarios autenticados, respeitando acesso a escola.
+- POST /terms/classrooms/:id/refresh e POST /terms/students/:id/refresh: atualizacao manual somente ADMIN e TRIADOR, com a mesma verificacao de escola. MEDICO pode visualizar e receber consulta automatica.
+- Os IDs das rotas internas sao locais. O backend resolve ID Meuben, THP ID ou CPF e guarda identificadores de correspondencias inequivocas. Nao busca por nome isolado e nao troca silenciosamente IDs conflitantes.
+- MIGRATION_BASE_URL e MIGRATION_TOKEN existentes sao reutilizados; o segredo e enviado somente do backend ao MeuBen.
+
+### Apresentacao
+
+- Cartoes da turma e individual: indicador unico Termo ativo ou Sem termo ativo. O filtro e os contadores usam a mesma regra, considerando apenas alunos locais e distinguindo consultas sem resultado.
+- Individual: aba Termos com o indicador unico, atualizacao manual e ultima consulta no horario de Sao Paulo. Classificacoes por tipo, vigencia e historico nao sao exibidas.
+- Regra unica: hasActiveAdhesionTerm OU hasValidUnspecifiedTerm. Adesao exige status ativo; UNSPECIFIED exige status ativo, tipo ativo e intervalo de validade inclusivo. O frontend tambem considera a passagem da validade conhecida do UNSPECIFIED. Autorizacao para triagem permanece o consentimento local e nao e sobrescrita.
+- Ausencia de termo, falta de identificador, cadastro nao encontrado, ambiguidade e indisponibilidade sao estados distintos.
+- Aluno ausente da turma remota e consultado individualmente e recebe aviso de sincronizacao pendente quando a ausencia e confirmada. Consulta de turma indisponivel deixa o vinculo nao conferido, sem presumir ausencia.
+- A assinatura do payload da sincronizacao detecta alteracoes locais da turma; campos clinicos nao entram na assinatura. Os avisos de pendencia referem-se aos dados da turma. Depois de sincronizar matriculas, o cache do vinculo e invalidado para nova conferencia.
+
+### Cache e falhas
+
+- A migration 20261126120000_add_meuben_terms_cache cria snapshots persistentes compartilhados entre usuarios, separados por recurso remoto. Termos do aluno e composicao da turma possuem observacoes independentes.
+- Cache de ate 15 minutos; fronteiras conhecidas de inicio/validade antecipam a expiracao. O limite final de validade e inclusivo. Na tela, um temporizador local atualiza os rotulos nas fronteiras, sem polling de rede.
+- O botao ignora o TTL de sucesso. Falhas tem protecao de 60 segundos, inclusive para cliques repetidos. Chamadas simultaneas sao agrupadas no processo e um lease no banco impede renovacoes simultaneas entre processos.
+- Maximo de tres chamadas HTTP simultaneas por processo, timeout de 10 segundos e uma repeticao para falhas transitorias. Alunos sem IDs podem exigir consultas individuais; o tempo da consulta cresce nesses casos, sem impedir o carregamento da lista local.
+- O ultimo resultado valido e preservado em falhas, identificado como desatualizado com sua data. Dados de termos mais recentes nao sao substituidos por snapshots antigos de turma.
+- Objetos de erro do Axios, tokens, CPFs e mensagens externas nao sao gravados em logs de erro ou no campo de erro do cache. O cache conserva a identidade e os termos fornecidos pelo contrato.
+
+### Ativacao e verificacao
+
+1. Publicar os endpoints GET /migration-bff/registration/terms e GET /migration-bff/classroom/{idClassroom}/registration-terms no ambiente Meuben de destino.
+2. Aplicar npm run prisma:migrate e npm run prisma:generate no backend antes de iniciar esta versao. A migration foi criada, mas nao aplicada a banco real durante o desenvolvimento.
+3. Publicar backend e frontend do Aviste e validar com alunos de teste: adesao ativa vencida, ausencia de termo, transferencia, erro de identificacao e permissao MEDICO.
+4. Validacao publica em 26/11/2026: /api-docs-json respondeu HTTP 200, mas ainda nao listou os dois endpoints de termos. A validacao autenticada ponta a ponta depende da publicacao no MeuBen.
+
+Verificacoes locais (sem dados reais):
+
+- npm --prefix backend run build
+- node --test backend/test/terms.test.cjs backend/test/migration-sync.test.cjs frontend/test/terms-presentation.test.cjs
+- npm --prefix frontend run build
+
+
+### Renovacao apos indisponibilidade
+
+- Resultados com erro sao renovados depois do intervalo de protecao de 60 segundos, mesmo quando a validade original de 15 minutos ainda nao terminou.
+- Uma turma com composicao em cache nao impede renovar o snapshot individual com falha ou expirado. Resultado bom e preservado ate nova consulta bem-sucedida.
+- Somente datas do UNSPECIFIED antecipam a expiracao temporal do cache de termos. A data final da adesao nao altera a regra de adesao ativa.
+- Timeout tem o estado TIMEOUT (MeuBen demorou para responder). Logs registram somente recurso turma/aluno, HTTP e codigo tecnico, sem token, CPF ou identificadores.
+- O tooltip do indicador informa a ultima consulta bem-sucedida e a ultima tentativa real.
+- Conferencia posterior da API configurada em 26/11/2026: endpoints de termos presentes e uma consulta de turma respondeu HTTP 200 em aproximadamente 1 segundo. Isso nao comprova o resultado de todos os alunos nem a causa de uma falha anterior.

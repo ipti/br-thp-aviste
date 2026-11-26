@@ -41,6 +41,7 @@ export const useUpdateClassroom = () => {
       classroomsApi.update(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['classrooms'] });
+      qc.invalidateQueries({ queryKey: ['terms'] });
       toastService.success('Turma atualizada');
     },
   });
@@ -71,6 +72,7 @@ export const useSendMigration = () => {
       syncOnly ? classroomsApi.syncMigration(payload) : classroomsApi.sendMigration(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['classrooms'] });
+      qc.invalidateQueries({ queryKey: ['terms'] });
       toastService.success('Turma sincronizada com o MeuBen. Verificação diária à meia-noite ativada');
     },
   });

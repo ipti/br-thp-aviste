@@ -9,6 +9,7 @@ import { StudentsModule } from './students/students.module';
 import { ConsultationsModule } from './consultations/consultations.module';
 import { ReportsModule } from './reports/reports.module';
 import { MigrationModule } from './migration/migration.module';
+import { TermsModule } from './terms/terms.module';
 import { AppService } from './app.service';
 import { AppController } from './app.controller';
 
@@ -24,6 +25,7 @@ import { AppController } from './app.controller';
     ConsultationsModule,
     ReportsModule,
     MigrationModule,
+    TermsModule,
   ],
   controllers: [AppController],
   providers: [

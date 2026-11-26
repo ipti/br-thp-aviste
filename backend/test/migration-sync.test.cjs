@@ -17,6 +17,7 @@ function fixture(overrides = {}, initialStudents = [student()]) {
   const rows = initialStudents;
   const calls = [];
   const prisma = {
+    meuben_terms_cache: { updateMany: async () => ({ count: 0 }) },
     classroom: {
       updateMany: async ({where, data}) => {
         if (where.OR && state.meuben_lock_until && state.meuben_lock_until > new Date()) return {count:0};

@@ -27,6 +27,10 @@ import {
 } from './api/classroomsApi';
 import { useConfirm } from '../../components/ui/ConfirmDialog/useConfirm';
 import { ClassroomPrescriptionsPDF } from './components/pdf/ClassroomPrescriptionsPDF';
+import { TermsBadges } from '../../features/terms/TermsBadges';
+import { ClassroomTermsFilters } from '../../features/terms/ClassroomTermsFilters';
+import { matchesTermFilter } from '../../features/terms/termsPresentation';
+import { useClassroomTerms, useRefreshTerms, useTermsClock } from '../../features/terms/useTerms';
 import './styles.scss';
 
 const FIELD_LABELS: Record<string, string> = {
@@ -85,6 +89,11 @@ export const ClassroomDetailPage = () => {
   const [migrationErrors, setMigrationErrors] = useState<SavedMigrationErrors | null>(null);
   const { confirmNode, openConfirm } = useConfirm();
 
+  const [termsFilters, setTermsFilters] = useState({ rule: '' });
+  const termsQuery = useClassroomTerms(id);
+  const refreshTerms = useRefreshTerms('classrooms', id);
+  const termsById = new Map(termsQuery.data?.students.map(view => [view.studentId, view]) ?? []);
+  const termsNow = useTermsClock(termsQuery.data?.students ?? []);
   const { data: classroom, isLoading } = useClassroom(id);
   const { data: students = [] } = useStudents({ classroomId: id });
   const { data: projects = [], isLoading: loadingProjects } = useMigrationProjects(showMigrationModal);
@@ -209,7 +218,12 @@ export const ClassroomDetailPage = () => {
     return <div className="loading-center"><i className="pi pi-spin pi-spinner" /></div>;
   }
 
+  const filteredStudents = students.filter(student => matchesTermFilter(termsById.get(student.id),
+    termsFilters.rule, termsNow));
   const actionItems: MenuItem[] = [
+    { label: refreshTerms.isPending ? 'Atualizando termos…' : 'Atualizar termos', icon: 'pi pi-refresh',
+      disabled: refreshTerms.isPending || termsQuery.isFetching, command: () => refreshTerms.mutate() },
+    { separator: true },
     {
       label: exportingPrescriptions ? 'Gerando receitas…' : 'Gerar receitas PDF',
       icon: exportingPrescriptions ? 'pi pi-spin pi-spinner' : 'pi pi-file-pdf',
@@ -329,6 +343,11 @@ export const ClassroomDetailPage = () => {
       )}
 
       <h2 className="section-title">Matrículas</h2>
+      <ClassroomTermsFilters views={students.map(student => termsById.get(student.id))}
+        filters={termsFilters} onChange={setTermsFilters} now={termsNow}
+        loading={termsQuery.isFetching || refreshTerms.isPending}
+        error={termsQuery.isError || refreshTerms.isError || !!termsQuery.data?.error} />
+      {students.length > 0 && filteredStudents.length === 0 && <p className="terms-note">Nenhum aluno corresponde aos filtros selecionados.</p>}
 
       {students.length === 0 ? (
         <div className="classroom-list__empty">
@@ -342,7 +361,7 @@ export const ClassroomDetailPage = () => {
         </div>
       ) : (
         <div className="student-grid">
-          {students.map((student) => {
+          {filteredStudents.map((student) => {
             const variant = avatarVariant(student);
             return (
               <div
@@ -380,6 +399,7 @@ export const ClassroomDetailPage = () => {
                   </span>
                   <span className="student-card__name">{student.name}</span>
                 </div>
+                <TermsBadges compact view={termsById.get(student.id)} now={termsNow} loading={termsQuery.isFetching} />
               </div>
             );
           })}

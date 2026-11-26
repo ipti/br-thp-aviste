@@ -181,6 +181,10 @@ export class MigrationSyncService implements OnModuleInit, OnModuleDestroy {
         meuben_source_name: classroom.name, meuben_source_year: classroom.year, meuben_year: year,
         meuben_synced_hash: acknowledgedHash, meuben_synced_at: new Date(), meuben_sync_error: null,
       } });
+      // Membership must be rechecked after an enrollment snapshot was applied.
+      // Cancelling the lease prevents an older in-flight read from restoring a fresh stale roster.
+      await tx.meuben_terms_cache.updateMany({ where: { key: 'class:' + remoteId },
+        data: { expires_at: new Date(0), lease: null, lease_until: null } });
     }, { timeout: 30000 });
     return result;
   }

@@ -25,6 +25,7 @@ export const useCreateStudent = () => {
     mutationFn: (data: CreateStudentData) => studentsApi.create(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['students'] });
+      qc.invalidateQueries({ queryKey: ['terms'] });
       toastService.success('Aluno cadastrado com sucesso');
     },
   });
@@ -35,7 +36,8 @@ export const useUpdateBasic = (id: number) => {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) => studentsApi.updateBasic(id, data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['students', 'detail', id] });
+      qc.invalidateQueries({ queryKey: ['students'] });
+      qc.invalidateQueries({ queryKey: ['terms'] });
       toastService.success('Dados básicos salvos');
     },
   });
@@ -103,6 +105,7 @@ export const useTransferStudent = () => {
       studentsApi.transfer(id, classroom_fk),
     onSuccess: (student) => {
       qc.invalidateQueries({ queryKey: ['students'] });
+      qc.invalidateQueries({ queryKey: ['terms'] });
       qc.invalidateQueries({ queryKey: ['students', 'detail', student.id] });
       toastService.success('Aluno transferido com sucesso');
     },
@@ -115,6 +118,7 @@ export const useDeleteStudent = () => {
     mutationFn: studentsApi.remove,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['students'] });
+      qc.invalidateQueries({ queryKey: ['terms'] });
       toastService.success('Aluno removido');
     },
   });

@@ -18,6 +18,9 @@ import { GlassesDeliveryForm } from './components/forms/GlassesDeliveryForm';
 import { StudentPrescriptionPDF } from './components/pdf/StudentPrescriptionPDF';
 import { StudentConsultationPDF } from './components/pdf/StudentConsultationPDF';
 import { formatDate } from '../../utils/formatDate';
+import { StudentTermsSection } from '../../features/terms/StudentTermsSection';
+import { TermsBadges } from '../../features/terms/TermsBadges';
+import { useStudentTerms, useTermsClock } from '../../features/terms/useTerms';
 import './styles.scss';
 
 const ACUIDADE_LABEL: Record<string, string> = {
@@ -51,7 +54,7 @@ const FieldRow = ({ label, value, fullWidth }: { label: string; value?: string |
   </div>
 );
 
-type Section = 'basic' | 'questionnaire' | 'screening' | 'prescription' | 'consultation' | 'delivery';
+type Section = 'terms' | 'basic' | 'questionnaire' | 'screening' | 'prescription' | 'consultation' | 'delivery';
 
 const nowLabel = () =>
   new Date()
@@ -86,6 +89,8 @@ export const StudentDetailPage = () => {
 
   const switchTab = (tab: Section) => { setActiveTab(tab); setOpenForm(null); };
 
+  const termsQuery = useStudentTerms(id);
+  const termsNow = useTermsClock(termsQuery.data ? [termsQuery.data] : []);
   const { data: student, isLoading } = useStudent(id);
   const { mutate: saveBasic,         isPending: savingB }  = useUpdateBasic(id);
   const { mutate: saveQuestionnaire, isPending: savingQ }  = useUpdateQuestionnaire(id);
@@ -141,6 +146,7 @@ export const StudentDetailPage = () => {
 
   const tabs: { key: Section; label: string; show: boolean; done: boolean; disabled?: boolean }[] = [
     { key: 'basic',         label: 'Dados',       show: true,              done: false },
+    { key: 'terms', label: 'Termos', show: true, done: false },
     { key: 'questionnaire', label: 'Questionário', show: canViewAllAspects, done: student.questionario_pais_concluido },
     { key: 'screening',     label: 'Triagem',      show: canViewAllAspects, done: student.triagem_concluida },
     { key: 'consultation',  label: 'Consulta',     show: canMedic,          done: student.consulta_concluida },
@@ -173,6 +179,8 @@ export const StudentDetailPage = () => {
         )}
       </div>
 
+      <TermsBadges view={termsQuery.data} loading={termsQuery.isFetching} now={termsNow} />
+      {termsQuery.isError && <p className="terms-note" role="alert">Consulta de termos indisponível.</p>}
       {/* Tabs */}
       <div className="student-tabs">
         {tabs.filter(t => t.show).map(t => (
@@ -193,6 +201,7 @@ export const StudentDetailPage = () => {
         ))}
       </div>
 
+      {activeTab === 'terms' && <StudentTermsSection studentId={id} />}
       {/* Dados básicos */}
       {activeTab === 'basic' && <section className="detail-section">
         <div className="detail-section__header">
@@ -220,7 +229,7 @@ export const StudentDetailPage = () => {
               <FieldRow label="Zona"        value={ZONE_LABEL[student.zone]} />
               <FieldRow label="Turno"       value={student.turno} />
               <FieldRow label="Deficiência" value={student.deficiency} />
-              <FieldRow label="Autorização" value={student.permission} />
+              <FieldRow label="Autorização para triagem" value={student.permission} />
             </div>
 
             <h3 style={{ fontSize: '0.875rem', fontWeight: 600, margin: '1.5rem 0 0.75rem', color: 'var(--color-text-secondary, #666)' }}>

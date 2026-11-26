@@ -255,3 +255,16 @@ model student_data {
 
   @@map("student_data")
 }
+
+// Shared read-only Meuben snapshots; last good data survives upstream failures.
+model meuben_terms_cache {
+  key String @id @db.VarChar(100)
+  data Json?
+  checked_at DateTime?
+  expires_at DateTime?
+  attempted_at DateTime?
+  retry_at DateTime?
+  error_code String? @db.VarChar(32)
+  lease String? @db.VarChar(36)
+  lease_until DateTime?
+}
