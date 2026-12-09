@@ -4,8 +4,78 @@ import {
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { MigrationService } from './migration.service';
+import { ClassroomLookupResult, MigrationService } from './migration.service';
 import { PostMigrationDto } from './dto/post-migration.dto';
+
+const NAMES_IN_MESSAGE = 5;
+const listNames = (names: string[]) => names.length <= NAMES_IN_MESSAGE
+  ? names.join(', ')
+  : names.slice(0, NAMES_IN_MESSAGE).join(', ') + ' e mais ' + (names.length - NAMES_IN_MESSAGE);
+
+/** Explica por que o lookup do Meuben nao permite vincular nem criar a turma, e o que pode ser feito. */
+export function describeLookupConflict(lookup: ClassroomLookupResult, local: {
+  project: number; name: string; year: number; students: Array<{ id: number; name: string }>;
+}, syncOnly = false) {
+  const candidates = (lookup.candidates ?? []).map(candidate => ({
+    idClassroom: candidate.idClassroom, name: candidate.name, year: candidate.year,
+    project: candidate.project ?? local.project, projectName: candidate.projectName ?? null,
+    active: candidate.active, nameMatches: candidate.nameMatches,
+    matchedRegistrations: candidate.matchedRegistrations, totalRegistrations: candidate.totalRegistrations,
+    students: candidate.matchedStudents?.map(i => local.students[i]).filter(Boolean)
+      .map(student => ({ student_id: student.id, name: student.name })),
+  }));
+  const projectName = candidates.find(c => c.projectName)?.projectName;
+  const where = 'projeto ' + local.project + (projectName ? ' - ' + projectName : '') + ', ano ' + local.year;
+  const label = (c: typeof candidates[number]) => '"' + c.name + '" (ID ' + c.idClassroom
+    + (c.projectName ? ', projeto ' + c.projectName : '') + (c.active ? '' : ', inativa') + ')';
+  const found = (c: typeof candidates[number]) => c.students?.length
+    ? listNames(c.students.map(s => s.name)) : c.matchedRegistrations + ' aluno(s)';
+  const sameName = candidates.filter(c => c.nameMatches);
+
+  const options: Array<Record<string, unknown>> = candidates.map(c => ({
+    action: 'LINK', idClassroom: c.idClassroom,
+    description: 'Vincular a turma ' + label(c) + ' e sincronizar os alunos com ela. Reenvie com idClassroom: '
+      + c.idClassroom + '.',
+  }));
+  const canForce = lookup.status === 'REVIEW_REQUIRED';
+  if (canForce) {
+    options.push({
+      action: 'FORCE_CREATE', forceCreate: true,
+      description: 'Criar uma nova turma "' + local.name + '" mesmo assim. Os alunos ja existentes nao sao duplicados,'
+        + ' mas passam a ter matricula tambem na nova turma. Reenvie em POST /migration/send com forceCreate: true.',
+    });
+  }
+  options.push({ action: 'FIX_DATA',
+    description: 'Corrigir nome, ano ou alunos no Aviste/Meuben e tentar novamente.' });
+
+  let message: string;
+  if (lookup.status === 'AMBIGUOUS') {
+    message = 'Mais de uma turma do Meuben (' + where + ') corresponde a "' + local.name + '": '
+      + sameName.map(label).join(', ') + '. Informe o idClassroom da turma correta.';
+  } else if (lookup.status === 'REVIEW_REQUIRED' && sameName.length) {
+    message = sameName.map(c => {
+      const matched = new Set(c.students?.map(s => s.student_id));
+      const missing = c.students ? local.students.filter(s => !matched.has(s.id)).map(s => s.name) : [];
+      return 'A turma ' + label(c) + ' tem o mesmo nome, mas ' + (local.students.length - c.matchedRegistrations)
+        + ' de ' + local.students.length + ' aluno(s) enviados nao estao nela'
+        + (missing.length ? ' (' + listNames(missing) + ')' : '');
+    }).join('; ') + '. Informe o idClassroom para vincular a essa turma ou forceCreate: true para criar outra.';
+  } else if (lookup.status === 'REVIEW_REQUIRED') {
+    message = 'Nao existe turma "' + local.name + '" no Meuben (' + where + '), mas alunos desta turma ja estao'
+      + ' matriculados em outra(s) turma(s) do mesmo projeto e ano: '
+      + candidates.map(c => label(c) + ': ' + found(c)).join('; ')
+      + '. Se for a mesma turma com outro nome, informe o idClassroom; para criar uma nova turma mesmo assim,'
+      + ' reenvie com forceCreate: true.';
+  } else {
+    message = 'Turma nao identificada no Meuben (' + lookup.status + ', ' + where + ').'
+      + ' Confira o projeto, nome, ano e alunos antes de tentar novamente';
+  }
+  if (syncOnly && canForce) message += ' (A criacao so e feita por POST /migration/send.)';
+  return {
+    message, lookupStatus: lookup.status, project: local.project, projectName: projectName ?? null,
+    totalCandidates: lookup.totalCandidates ?? candidates.length, candidates, options,
+  };
+}
 
 const SYNC_TIME_ZONE = 'America/Sao_Paulo';
 const localTime = new Intl.DateTimeFormat('en-CA', {
@@ -143,12 +213,18 @@ export class MigrationSyncService implements OnModuleInit, OnModuleDestroy {
         }),
       });
       if (lookup.status === 'MATCHED' && lookup.idClassroom) remoteId = lookup.idClassroom;
-      else if (!syncOnly && lookup.status === 'NOT_FOUND' && dto) {
+      else if (!syncOnly && dto && (lookup.status === 'NOT_FOUND'
+          || (lookup.status === 'REVIEW_REQUIRED' && dto.forceCreate === true))) {
+        if (lookup.status !== 'NOT_FOUND') {
+          this.logger.warn('Criacao forcada da turma ' + id + ' apesar de ' + lookup.status
+            + ' (candidatas: ' + (lookup.candidates ?? []).map(c => c.idClassroom).join(', ') + ')');
+        }
         const created = await this.migration.sendStudents(dto) as { idClassroom?: number };
         remoteId = created.idClassroom;
         if (!remoteId) throw new ConflictException('Envio sem ID de retorno. Localize a turma antes de reenviar');
       } else {
-        throw new ConflictException('Turma nao identificada unicamente no Meuben (' + lookup.status + '). Confira o projeto, nome, ano e alunos antes de tentar novamente');
+        throw new ConflictException(describeLookupConflict(lookup, { project, name, year,
+          students: records.map(record => ({ id: record.id, name: record.name })) }, syncOnly));
       }
       await this.prisma.classroom.update({ where: { id }, data: {
         meuben_id: remoteId, meuben_project: project, meuben_name: name,

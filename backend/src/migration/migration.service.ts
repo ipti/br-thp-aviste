@@ -12,6 +12,27 @@ import axios, { AxiosResponse } from 'axios';
 import { PrismaService } from '../prisma/prisma.service';
 import { PostMigrationDto } from './dto/post-migration.dto';
 
+export type ClassroomLookupCandidate = {
+  idClassroom: number;
+  project?: number;
+  projectName?: string | null;
+  name: string;
+  year: number;
+  active: boolean;
+  nameMatches: boolean;
+  matchedRegistrations: number;
+  totalRegistrations: number;
+  /** Posicoes da lista enviada encontradas nesta turma (Meuben mais recente). */
+  matchedStudents?: number[];
+};
+
+export type ClassroomLookupResult = {
+  status: string;
+  idClassroom: number | null;
+  totalCandidates?: number;
+  candidates?: ClassroomLookupCandidate[];
+};
+
 @Injectable()
 export class MigrationService {
   private readonly logger = new Logger(MigrationService.name);
@@ -255,7 +276,7 @@ export class MigrationService {
     return `${match[3]}-${match[2]}-${match[1]}`;
   }
 
-  async lookup(payload: unknown): Promise<{ status: string; idClassroom: number | null }> {
+  async lookup(payload: unknown): Promise<ClassroomLookupResult> {
     try {
       const response = await this.requestWithRetry(() => axios.post(
         this.baseUrl + '/classroom/lookup', payload,

@@ -22,8 +22,12 @@ import { useAuth } from '../../hooks/useAuth';
 import type { Student } from '../students/api/studentsApi';
 import {
   migrationErrorsStorage,
+  getMigrationConflict,
   type SavedMigrationErrors,
   type MigrationStudentError,
+  type MigrationConflict,
+  type MigrationOption,
+  type SendMigrationPayload,
 } from './api/classroomsApi';
 import { useConfirm } from '../../components/ui/ConfirmDialog/useConfirm';
 import { ClassroomPrescriptionsPDF } from './components/pdf/ClassroomPrescriptionsPDF';
@@ -87,6 +91,9 @@ export const ClassroomDetailPage = () => {
   const [showMigrationModal, setShowMigrationModal] = useState(false);
   const [exportingPrescriptions, setExportingPrescriptions] = useState(false);
   const [migrationErrors, setMigrationErrors] = useState<SavedMigrationErrors | null>(null);
+  const [migrationConflict, setMigrationConflict] = useState<{
+    payload: SendMigrationPayload & { syncOnly: boolean }; conflict: MigrationConflict;
+  } | null>(null);
   const { confirmNode, openConfirm } = useConfirm();
 
   const [termsFilters, setTermsFilters] = useState({ rule: '' });
@@ -149,31 +156,71 @@ export const ClassroomDetailPage = () => {
     enableReinitialize: !showMigrationModal,
     validationSchema: migrationSchema,
     onSubmit: (values) => {
-      if (sendingMigration) return;
-      sendMigration(
-        {
-          id,
-          syncOnly: syncOnly || !!classroom?.meuben_id,
-          project: Number(values.project),
-          name: values.name.trim(),
-          year: Number(values.year),
-        },
-        {
-          onSuccess: () => {
-            migrationErrorsStorage.clear(id);
-            setMigrationErrors(null);
-            setShowMigrationModal(false);
-          },
-          onError: (error) => {
-            if (isMigrationValidationError(error)) {
-              const saved = migrationErrorsStorage.save(id, error.response.data.students);
-              setMigrationErrors(saved);
-            }
-          },
-        },
-      );
+      submitMigration({
+        id,
+        syncOnly: syncOnly || !!classroom?.meuben_id,
+        project: Number(values.project),
+        name: values.name.trim(),
+        year: Number(values.year),
+      });
     },
   });
+
+  function submitMigration(payload: SendMigrationPayload & { syncOnly: boolean }) {
+    if (sendingMigration) return;
+    setMigrationConflict(null);
+    sendMigration(payload, {
+      onSuccess: () => {
+        migrationErrorsStorage.clear(id);
+        setMigrationErrors(null);
+        closeMigrationModal();
+      },
+      onError: (error) => {
+        if (isMigrationValidationError(error)) {
+          const saved = migrationErrorsStorage.save(id, error.response.data.students);
+          setMigrationErrors(saved);
+        }
+        const conflict = getMigrationConflict(error);
+        if (conflict) setMigrationConflict({ payload, conflict });
+      },
+    });
+  }
+
+  const handleMigrationOption = (option: MigrationOption) => {
+    if (!migrationConflict) return;
+    // Reenvia o payload original, sem repetir escolhas de tentativas anteriores.
+    const payload = { ...migrationConflict.payload, idClassroom: undefined, forceCreate: undefined };
+    if (option.action === 'FIX_DATA') {
+      setMigrationConflict(null);
+    } else if (option.action === 'LINK' && option.idClassroom) {
+      submitMigration({ ...payload, idClassroom: option.idClassroom });
+    } else if (option.action === 'FORCE_CREATE') {
+      const affected = migrationConflict.conflict.candidates
+        ?.flatMap(candidate => candidate.students?.map(student => student.name) ?? []) ?? [];
+      openConfirm({
+        title: 'Criar nova turma no MeuBen',
+        message: `Será criada uma nova turma "${payload.name}" no MeuBen. Os alunos que já estão em outra turma `
+          + 'do mesmo projeto e ano não serão duplicados, mas ficarão matriculados nas duas turmas'
+          + (affected.length ? `: ${[...new Set(affected)].join(', ')}.` : '.')
+          + ' Deseja continuar?',
+        confirmLabel: 'Criar turma',
+        // PUT /migration/sync nunca cria turma: a criação forçada sempre vai por POST /migration/send.
+        onConfirm: () => submitMigration({ ...payload, syncOnly: false, forceCreate: true }),
+      });
+    }
+  };
+
+  const optionLabel = (option: MigrationOption) => {
+    if (option.action === 'FIX_DATA') return 'Corrigir dados';
+    if (option.action === 'FORCE_CREATE') return 'Criar nova turma mesmo assim';
+    const candidate = migrationConflict?.conflict.candidates?.find(c => c.idClassroom === option.idClassroom);
+    return `Vincular à turma ${candidate ? `"${candidate.name}" ` : ''}#${option.idClassroom}`;
+  };
+
+  const closeMigrationModal = () => {
+    setMigrationConflict(null);
+    setShowMigrationModal(false);
+  };
 
   useEffect(() => {
     if (showMigrationModal) migrationForm.resetForm();
@@ -424,7 +471,7 @@ export const ClassroomDetailPage = () => {
         visible={showMigrationModal}
         onHide={() => {
           if (sendingMigration) return;
-          setShowMigrationModal(false);
+          closeMigrationModal();
         }}
         title={syncOnly || classroom?.meuben_id ? "Sincronizar turma com MeuBen" : "Migrar nova turma para MeuBen"}
       >
@@ -518,11 +565,61 @@ export const ClassroomDetailPage = () => {
               </div>
             )}
 
+            {migrationConflict && (
+              <div className="migration-error-panel migration-conflict" role="alert">
+                <div className="migration-error-panel__header">
+                  <span>
+                    <i className="pi pi-exclamation-triangle" />
+                    {migrationConflict.conflict.lookupStatus === 'AMBIGUOUS'
+                      ? 'Mais de uma turma corresponde no MeuBen'
+                      : 'Turma não identificada no MeuBen'}
+                  </span>
+                </div>
+                <p className="migration-conflict__message">{migrationConflict.conflict.message}</p>
+                {!!migrationConflict.conflict.candidates?.length && (
+                  <ul className="migration-error-panel__list">
+                    {migrationConflict.conflict.candidates.map((candidate) => (
+                      <li key={candidate.idClassroom} className="migration-conflict__candidate">
+                        <span className="migration-error-panel__student-name">
+                          {candidate.name} <span className="migration-conflict__meta">#{candidate.idClassroom}</span>
+                        </span>
+                        <span className="migration-conflict__meta">
+                          {[candidate.projectName ?? (candidate.project ? `Projeto ${candidate.project}` : null),
+                            candidate.year, candidate.active ? 'ativa' : 'inativa',
+                            candidate.nameMatches ? 'mesmo nome' : null].filter(Boolean).join(' · ')}
+                        </span>
+                        <span className="migration-conflict__students">
+                          {candidate.students?.length
+                            ? `Alunos encontrados: ${candidate.students.map(student => student.name).join(', ')}`
+                            : `${candidate.matchedRegistrations} aluno(s) encontrado(s)`}
+                          {candidate.totalRegistrations != null && ` de ${candidate.totalRegistrations} na turma`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="migration-conflict__options">
+                  {migrationConflict.conflict.options.map((option) => (
+                    <div key={option.action + (option.idClassroom ?? '')} className="migration-conflict__option">
+                      <Button
+                        size="sm"
+                        variant={option.action === 'LINK' ? 'primary' : option.action === 'FORCE_CREATE' ? 'secondary' : 'ghost'}
+                        label={optionLabel(option)}
+                        onClick={() => handleMigrationOption(option)}
+                        disabled={sendingMigration}
+                      />
+                      <small>{option.description}</small>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
               <Button
                 label="Cancelar"
                 variant="ghost"
-                onClick={() => setShowMigrationModal(false)}
+                onClick={closeMigrationModal}
                 disabled={sendingMigration}
               />
               <Button label={syncOnly || classroom?.meuben_id ? "Sincronizar" : "Migrar"} type="submit" loading={sendingMigration} />

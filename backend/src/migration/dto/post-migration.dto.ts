@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Matches, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Matches, Min } from 'class-validator';
 
 export class PostMigrationDto {
   @ApiProperty({ description: 'ID no Meuben para vincular uma turma ja migrada', required: false })
@@ -9,6 +9,17 @@ export class PostMigrationDto {
   @IsInt()
   @IsPositive()
   idClassroom?: number;
+
+  @ApiProperty({
+    description: 'Cria uma nova turma no Meuben mesmo quando o lookup retorna REVIEW_REQUIRED '
+      + '(alunos ja matriculados em outra turma do projeto/ano). Os alunos existentes passam a ter '
+      + 'matricula tambem na nova turma. Nao se aplica a AMBIGUOUS. Somente em POST /migration/send.',
+    required: false,
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  forceCreate?: boolean;
 
   @ApiProperty({ description: 'ID do projeto no meuben', example: 123 })
   @Type(() => Number)

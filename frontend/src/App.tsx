@@ -14,6 +14,8 @@ const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (error) => {
       if (axios.isAxiosError(error)) {
+        // 409 com opções de resolução (migração MeuBen) é exibido pela própria tela.
+        if (error.response?.status === 409 && Array.isArray(error.response.data?.options)) return;
         const msg = error.response?.data?.message;
         const text = Array.isArray(msg) ? msg.join(', ') : (msg ?? 'Erro inesperado');
         toastService.error(text);

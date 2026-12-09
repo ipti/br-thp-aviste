@@ -83,6 +83,51 @@ test('unmapped classroom uses lookup once; ambiguous lookup never creates or syn
   await assert.rejects(g.service.send(dto,true), ConflictException);
   assert.equal(g.calls.length,0); assert.equal(g.state.meuben_id,null);
 });
+test('review required without same-name classroom names the classroom and students already enrolled',async()=>{
+  const f=fixture({meuben_id:null,meuben_project:null},[student(),student({id:2,name:'Bia'})]);
+  f.client.lookup=async()=>({status:'REVIEW_REQUIRED',idClassroom:null,totalCandidates:1,candidates:[
+    {idClassroom:55,name:'Turma Antiga',year:2026,active:true,nameMatches:false,matchedRegistrations:1,totalRegistrations:12,matchedStudents:[1]},
+  ]});
+  let creations=0; f.client.sendStudents=async()=>{creations++;return {idClassroom:1};};
+  const error=await f.service.send(dto).catch(e=>e);
+  assert.ok(error instanceof ConflictException);
+  const body=error.getResponse();
+  assert.match(body.message,/Nao existe turma "Turma A".*"Turma Antiga" \(ID 55\): Bia/);
+  assert.equal(body.lookupStatus,'REVIEW_REQUIRED');
+  assert.deepEqual(body.candidates[0].students,[{student_id:2,name:'Bia'}]);
+  assert.deepEqual(body.options.map(o=>o.action),['LINK','FORCE_CREATE','FIX_DATA']);
+  assert.equal(body.options[0].idClassroom,55);
+  assert.equal(creations,0); assert.equal(f.calls.length,0);
+});
+test('forceCreate creates despite REVIEW_REQUIRED, never despite AMBIGUOUS or on sync-only',async()=>{
+  const review={status:'REVIEW_REQUIRED',idClassroom:null,candidates:[
+    {idClassroom:55,project:2,projectName:'Projeto X',name:'Turma Antiga',year:2026,active:true,nameMatches:false,
+     matchedRegistrations:1,totalRegistrations:12,matchedStudents:[0]}]};
+  const f=fixture({meuben_id:null,meuben_project:null});
+  f.client.lookup=async()=>review;
+  let creations=0; f.client.sendStudents=async()=>{creations++;return {idClassroom:123};};
+  const error=await f.service.send(dto).catch(e=>e);
+  assert.match(error.getResponse().message,/projeto 2 - Projeto X, ano 2026.*"Turma Antiga" \(ID 55, projeto Projeto X\): Ana/);
+  assert.equal(error.getResponse().projectName,'Projeto X');
+  await assert.rejects(f.service.send({...dto,forceCreate:true},true),ConflictException);
+  assert.equal(creations,0);
+  await f.service.send({...dto,forceCreate:true});
+  assert.equal(creations,1); assert.equal(f.state.meuben_id,123); assert.equal(f.calls[0].id,123);
+  const g=fixture({meuben_id:null,meuben_project:null});
+  g.client.lookup=async()=>({status:'AMBIGUOUS',idClassroom:null,candidates:[]});
+  g.client.sendStudents=async()=>{throw Error('Unexpected creation');};
+  const ambiguous=await g.service.send({...dto,forceCreate:true}).catch(e=>e);
+  assert.ok(ambiguous instanceof ConflictException);
+  assert.ok(!ambiguous.getResponse().options.some(o=>o.action==='FORCE_CREATE'));
+});
+test('review required with same-name classroom lists the missing students',async()=>{
+  const f=fixture({meuben_id:null,meuben_project:null},[student(),student({id:2,name:'Bia'})]);
+  f.client.lookup=async()=>({status:'REVIEW_REQUIRED',idClassroom:null,candidates:[
+    {idClassroom:56,name:'Turma A',year:2026,active:true,nameMatches:true,matchedRegistrations:1,totalRegistrations:1,matchedStudents:[0]},
+  ]});
+  const error=await f.service.send(dto,true).catch(e=>e);
+  assert.match(error.getResponse().message,/"Turma A" \(ID 56\) tem o mesmo nome, mas 1 de 2 .*\(Bia\)/);
+});
 test('explicit remote ID bypasses lookup and project changes are refused',async()=>{
   const f=fixture({meuben_id:null,meuben_project:null});
   f.client.lookup=async()=>{throw Error('Unexpected lookup');};
