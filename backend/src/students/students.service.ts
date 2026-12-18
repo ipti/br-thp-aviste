@@ -1,5 +1,5 @@
 ﻿import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Role, student_data } from '@prisma/client';
+import { Kinship, Role, student_data } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PointsService } from '../points/points.service';
 import { JwtPayload } from '../common/decorators/current-user.decorator';
@@ -53,7 +53,56 @@ export class StudentsService {
       throw new BadRequestException('Telefone é obrigatório para maiores de idade');
     }
 
-    return this.prisma.student_data.create({ data: dto });
+    const data = await this.prepareProfile(dto);
+    return this.prisma.student_data.create({ data: { ...dto, ...data } });
+  }
+
+  /**
+   * Regras dos campos enviados ao Meuben, aplicadas sobre o registro resultante
+   * (dto sobre o registro atual, na edição).
+   */
+  private async prepareProfile(
+    dto: CreateStudentDto | UpdateStudentDto,
+    current?: student_data,
+  ): Promise<Partial<student_data>> {
+    const merged = { ...current, ...dto };
+    const result: Partial<student_data> = {};
+
+    if (merged.birthday && this.isMinor(merged.birthday)
+        && (!merged.kinship || merged.kinship === Kinship.NAO_DEFINIDO)) {
+      throw new BadRequestException('Parentesco do responsável é obrigatório para menores de idade');
+    }
+
+    if (merged.deficiency === false && merged.deficiency_description) result.deficiency_description = null;
+
+    // Cidade define o estado; estado sem cidade é aceito; estado trocado limpa a cidade antiga.
+    if (dto.city_fk) {
+      const city = await this.prisma.city.findUnique({ where: { id: dto.city_fk } });
+      if (!city) throw new BadRequestException('Cidade não encontrada');
+      if (dto.state_fk && dto.state_fk !== city.state_fk) {
+        throw new BadRequestException('A cidade não pertence ao estado informado');
+      }
+      result.state_fk = city.state_fk;
+    } else if (dto.state_fk) {
+      const state = await this.prisma.state.findUnique({ where: { id: dto.state_fk } });
+      if (!state) throw new BadRequestException('Estado não encontrado');
+      if (dto.city_fk === undefined && current?.city_fk && current.state_fk !== dto.state_fk) {
+        result.city_fk = null;
+      }
+    }
+
+    // Estado, cidade e bairro/povoado são obrigatórios no cadastro e na edição.
+    const final = { ...merged, ...result };
+    const missing = [
+      !final.state_fk && 'estado',
+      !final.city_fk && 'cidade',
+      !final.neighborhood?.trim() && 'bairro/povoado',
+    ].filter(Boolean);
+    if (missing.length) {
+      throw new BadRequestException(`Endereço incompleto: informe ${missing.join(', ')}`);
+    }
+
+    return result;
   }
 
   async findAll(
@@ -82,7 +131,10 @@ export class StudentsService {
   }
 
   async findOne(id: number, user: JwtPayload): Promise<student_data> {
-    const student = await this.prisma.student_data.findUnique({ where: { id } });
+    const student = await this.prisma.student_data.findUnique({
+      where: { id },
+      include: { state: true, city: { select: { id: true, name: true } } },
+    });
     if (!student) throw new NotFoundException('Aluno não encontrado');
 
     await this.ensureSchoolAccess(user, student.school_fk);
@@ -92,7 +144,8 @@ export class StudentsService {
   async update(id: number, dto: UpdateStudentDto, user: JwtPayload): Promise<student_data> {
     const current = await this.findOne(id, user);
     await this.ensureSchoolAccess(user, current.school_fk);
-    return this.prisma.student_data.update({ where: { id }, data: dto });
+    const data = await this.prepareProfile(dto, current);
+    return this.prisma.student_data.update({ where: { id }, data: { ...dto, ...data } });
   }
 
   async updateQuestionnaire(id: number, dto: UpdateQuestionnaireDto, user: JwtPayload): Promise<student_data> {

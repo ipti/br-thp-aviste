@@ -128,7 +128,25 @@ export interface Student {
   responsable_email?: string;
   is_legal_responsible?: boolean;
   image_sharing_not_authorized?: boolean;
+  kinship?: Kinship | null;
+  kinship_description?: string | null;
+  deficiency_description?: string | null;
+  status?: StudentStatus;
+  // endereço
+  cep?: string | null;
+  address?: string | null;
+  number?: string | null;
+  complement?: string | null;
+  neighborhood?: string | null;
+  state_fk?: number | null;
+  city_fk?: number | null;
+  state?: { id: number; acronym: string; name: string } | null;
+  city?: { id: number; name: string } | null;
 }
+
+export type Kinship =
+  'PAI' | 'MAE' | 'AVO_A' | 'TIO_A' | 'IRMAO_A' | 'PRIMO_A' | 'OUTRO' | 'NAO_PARENTE' | 'NAO_DEFINIDO';
+export type StudentStatus = 'ACTIVE' | 'INACTIVE' | 'PENDING';
 
 export interface CreateStudentData {
   name: string;
@@ -149,6 +167,17 @@ export interface CreateStudentData {
   responsable_email?: string;
   is_legal_responsible?: boolean;
   image_sharing_not_authorized?: boolean;
+  kinship?: Kinship | null;
+  kinship_description?: string | null;
+  deficiency_description?: string | null;
+  status?: StudentStatus;
+  cep?: string | null;
+  address?: string | null;
+  number?: string | null;
+  complement?: string | null;
+  neighborhood?: string | null;
+  state_fk?: number | null;
+  city_fk?: number | null;
 }
 
 export interface UpdateGlassesDeliveryData {

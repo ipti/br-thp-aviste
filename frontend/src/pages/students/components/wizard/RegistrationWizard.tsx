@@ -6,11 +6,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { StepConsent } from './StepConsent';
 import { StepBasicInfo } from './StepBasicInfo';
 import { StepResponsible } from './StepResponsible';
+import { StepAddress } from './StepAddress';
+import { addressPayload, type AddressValues } from '../../utils/address';
 import { isMinorFromBirthday } from '../../utils/age';
+import type { Kinship } from '../../api/studentsApi';
 import '../../styles.scss';
 import './styles.scss';
 
-const STEPS = ['Consentimento', 'Dados Básicos', 'Dados do Responsável'];
+const STEPS = ['Consentimento', 'Dados Básicos', 'Endereço', 'Dados do Responsável'];
 
 export const RegistrationWizard = () => {
   const { classroomId } = useParams<{ classroomId: string }>();
@@ -62,6 +65,11 @@ export const RegistrationWizard = () => {
         responsable_email:            (merged.responsable_email as string)            || undefined,
         is_legal_responsible:         merged.is_legal_responsible as boolean,
         image_sharing_not_authorized: merged.image_sharing_not_authorized as boolean,
+        deficiency_description: merged.deficiency ? (merged.deficiency_description as string) || null : null,
+        kinship:                (merged.kinship as Kinship) || null,
+        kinship_description:    (merged.kinship_description as string) || null,
+        status:                 'ACTIVE',
+        ...addressPayload(merged as unknown as AddressValues),
       };
 
       const student = await studentsApi.create(payload);
@@ -113,7 +121,8 @@ export const RegistrationWizard = () => {
 
         {step === 0 && <StepConsent onNext={next} />}
         {step === 1 && <StepBasicInfo onNext={next} initial={formData} loading={isPending} />}
-        {step === 2 && <StepResponsible onNext={next} initial={formData} isMinor={isMinor} loading={isPending} />}
+        {step === 2 && <StepAddress onNext={next} initial={formData} loading={isPending} />}
+        {step === 3 && <StepResponsible onNext={next} initial={formData} isMinor={isMinor} loading={isPending} />}
       </div>
     </div>
   );

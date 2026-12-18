@@ -44,6 +44,7 @@ export const StepBasicInfo = ({ onNext, initial, loading }: Props) => {
       color_race: (initial.color_race as number) ?? null,
       zone:       (initial.zone as number)    ?? null,
       deficiency: (initial.deficiency as boolean) ?? false,
+      deficiency_description: (initial.deficiency_description as string) ?? '',
       turno:      (initial.turno as string)   ?? null,
     },
     validationSchema: schema,
@@ -130,6 +131,15 @@ export const StepBasicInfo = ({ onNext, initial, loading }: Props) => {
             Possui deficiência
           </label>
         </div>
+        {formik.values.deficiency && (
+          <Input
+            id="deficiency_description"
+            label="Descrição da deficiência"
+            value={formik.values.deficiency_description}
+            onChange={(v) => formik.setFieldValue('deficiency_description', v)}
+            placeholder="Ex.: deficiência visual"
+          />
+        )}
       </div>
 
       <div className="wizard-step__footer">

@@ -1,10 +1,14 @@
 import { useFormik } from 'formik';
 import * as yup from 'yup';
 import { Input } from '../../../../components/ui/Input';
+import { applyMask } from '../../../../utils/mask';
 import { Select } from '../../../../components/ui/Select';
 import { Button } from '../../../../components/ui/Button';
 import type { Student } from '../../api/studentsApi';
 import { isMinorFromBirthday } from '../../utils/age';
+import { KINSHIP_OPTIONS, KINSHIP_VALUES, STATUS_OPTIONS } from '../../utils/profileOptions';
+import { AddressFields } from '../AddressFields';
+import { addressPayload, addressSchema, type AddressValues } from '../../utils/address';
 
 const SEX_OPTIONS     = [{ label: 'Masculino', value: 0 }, { label: 'Feminino', value: 1 }];
 const COLOR_OPTIONS   = [
@@ -60,8 +64,18 @@ const schema = yup.object({
       : s.email('E-mail inválido').optional(),
   ),
 
+  kinship: yup.string().nullable().when('birthday', ([birthday], s) =>
+    isMinorFromBirthday(birthday)
+      ? s.required('Obrigatório').oneOf(KINSHIP_VALUES, 'Obrigatório')
+      : s.optional(),
+  ),
+  kinship_description:    yup.string(),
+  deficiency_description: yup.string(),
+  status:                 yup.string().required('Obrigatório'),
+
   is_legal_responsible:         yup.boolean(),
   image_sharing_not_authorized: yup.boolean(),
+  ...addressSchema,
 });
 
 interface Props {
@@ -76,25 +90,48 @@ export const BasicInfoForm = ({ student, onSubmit, loading, onCancel }: Props) =
     initialValues: {
       name:       student.name,
       birthday:   student.birthday,
-      cpf:        student.cpf ?? '',
+      cpf:        applyMask(student.cpf, 'cpf'),
       sex:        student.sex,
       color_race: student.color_race,
       zone:       student.zone,
       deficiency: student.deficiency,
+      deficiency_description: student.deficiency_description ?? '',
       turno:      student.turno ?? null,
-      telephone:                    student.telephone                    ?? '',
+      status:     student.status ?? 'ACTIVE',
+      telephone:                    applyMask(student.telephone, 'phone'),
       responsable_name:             student.responsable_name             ?? '',
-      responsable_cpf:              student.responsable_cpf              ?? '',
-      responsable_telephone:        student.responsable_telephone        ?? '',
+      responsable_cpf:              applyMask(student.responsable_cpf, 'cpf'),
+      responsable_telephone:        applyMask(student.responsable_telephone, 'phone'),
       responsable_email:            student.responsable_email            ?? '',
       is_legal_responsible:         student.is_legal_responsible         ?? false,
       image_sharing_not_authorized: student.image_sharing_not_authorized ?? false,
+      kinship:                      student.kinship === 'NAO_DEFINIDO' ? null : (student.kinship ?? null),
+      kinship_description:          student.kinship_description          ?? '',
+      cep:          applyMask(student.cep, 'cep'),
+      address:      student.address      ?? '',
+      number:       student.number       ?? '',
+      complement:   student.complement   ?? '',
+      neighborhood: student.neighborhood ?? '',
+      state_fk:     student.state_fk     ?? null,
+      city_fk:      student.city_fk      ?? null,
     },
     validationSchema: schema,
-    onSubmit,
+    // CPF, telefone e CEP vão com máscara; o backend grava somente os dígitos.
+    onSubmit: (v) => onSubmit({
+      ...v,
+      cpf:                    v.cpf || null,
+      telephone:              v.telephone || null,
+      responsable_cpf:        v.responsable_cpf || null,
+      responsable_telephone:  v.responsable_telephone || null,
+      deficiency_description: v.deficiency ? v.deficiency_description || null : null,
+      kinship:                v.kinship || null,
+      kinship_description:    v.kinship_description || null,
+      ...addressPayload(v),
+    }),
   });
 
   const isMinor = isMinorFromBirthday(formik.values.birthday);
+  const setAddressField = (field: keyof AddressValues, value: unknown) => formik.setFieldValue(field, value);
 
   return (
     <form onSubmit={formik.handleSubmit} noValidate className="detail-form">
@@ -162,6 +199,15 @@ export const BasicInfoForm = ({ student, onSubmit, loading, onCancel }: Props) =
           error={formik.touched.turno ? formik.errors.turno : undefined}
           required
         />
+        <Select
+          id="bi-status"
+          label="Situação do cadastro"
+          value={formik.values.status}
+          onChange={(v) => formik.setFieldValue('status', v)}
+          options={STATUS_OPTIONS}
+          error={formik.touched.status ? formik.errors.status : undefined}
+          required
+        />
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '1.5rem' }}>
           <input
             type="checkbox"
@@ -173,6 +219,28 @@ export const BasicInfoForm = ({ student, onSubmit, loading, onCancel }: Props) =
             Possui deficiência
           </label>
         </div>
+        {formik.values.deficiency && (
+          <Input
+            id="bi-deficiency_description"
+            label="Descrição da deficiência"
+            value={formik.values.deficiency_description}
+            onChange={(v) => formik.setFieldValue('deficiency_description', v)}
+            placeholder="Ex.: deficiência visual"
+          />
+        )}
+      </div>
+
+      <h3 style={{ fontSize: '0.875rem', fontWeight: 600, margin: '1.5rem 0 0.75rem', color: 'var(--color-text-secondary, #666)' }}>
+        Endereço
+      </h3>
+      <div className="detail-form__grid">
+        <AddressFields
+          idPrefix="bi"
+          values={formik.values}
+          errors={formik.errors}
+          touched={formik.touched}
+          setField={setAddressField}
+        />
       </div>
 
       <h3 style={{ fontSize: '0.875rem', fontWeight: 600, margin: '1.5rem 0 0.75rem', color: 'var(--color-text-secondary, #666)' }}>
@@ -202,6 +270,22 @@ export const BasicInfoForm = ({ student, onSubmit, loading, onCancel }: Props) =
               error={formik.touched.responsable_name ? formik.errors.responsable_name : undefined}
               placeholder="Nome completo"
               required
+            />
+            <Select
+              id="bi-kinship"
+              label="Parentesco"
+              value={formik.values.kinship}
+              onChange={(v) => formik.setFieldValue('kinship', v)}
+              options={KINSHIP_OPTIONS}
+              error={formik.touched.kinship ? formik.errors.kinship : undefined}
+              required
+            />
+            <Input
+              id="bi-kinship_description"
+              label="Descrição do parentesco"
+              value={formik.values.kinship_description}
+              onChange={(v) => formik.setFieldValue('kinship_description', v)}
+              placeholder="Opcional"
             />
             <Input
               id="bi-responsable_cpf"

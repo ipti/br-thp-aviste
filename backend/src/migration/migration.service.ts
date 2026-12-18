@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { student_data } from '@prisma/client';
+import { Kinship, StudentStatus, student_data } from '@prisma/client';
 import axios, { AxiosResponse } from 'axios';
 import { PrismaService } from '../prisma/prisma.service';
 import { PostMigrationDto } from './dto/post-migration.dto';
@@ -24,6 +24,47 @@ export type ClassroomLookupCandidate = {
   totalRegistrations: number;
   /** Posicoes da lista enviada encontradas nesta turma (Meuben mais recente). */
   matchedStudents?: number[];
+};
+
+/** Codigos do Aviste (indice) para os do Meuben (valor). */
+// Aviste: 0 Branca, 1 Preta, 2 Amarela, 3 Parda, 4 Indigena, 5 Nao declarado
+// Meuben: 0 Nao declarada, 1 Branca, 2 Preta, 3 Parda, 4 Amarela, 5 Indigena
+export const COLOR_RACE_TO_MEUBEN: readonly number[] = [1, 2, 4, 3, 5, 0];
+// Aviste: 0 Urbana, 1 Rural | Meuben: 1 Rural, 2 Urbana
+export const ZONE_TO_MEUBEN: readonly number[] = [2, 1];
+
+const MEUBEN_LIMITS = { name: 100, responsable_name: 90, phone: 11 };
+
+export type MeubenCreateRegistration = {
+  name: string;
+  birthday: string;
+  cpf: string | null;
+  sex: number;
+  color_race: number;
+  deficiency: boolean;
+  zone: number;
+  telephone: string | null;
+  responsable_name: string | null;
+  responsable_cpf: string | null;
+  responsable_telephone: string | null;
+  responsable_email: string | null;
+  is_legal_responsible: boolean;
+  image_sharing_not_authorized: boolean;
+  deficiency_description?: string;
+  kinship?: Kinship;
+};
+
+export type MeubenRegistration = MeubenCreateRegistration & {
+  status: StudentStatus;
+  date_registration?: string;
+  kinship_description?: string;
+  cep?: string;
+  address?: string;
+  number?: string;
+  complement?: string;
+  neighborhood?: string;
+  state_fk?: number;
+  city_fk?: number;
 };
 
 export type ClassroomLookupResult = {
@@ -100,7 +141,7 @@ export class MigrationService {
         });
         return null;
       }
-      return mapped;
+      return this.toCreateRegistration(mapped);
     });
 
     if (studentErrors.length > 0) {
@@ -142,45 +183,35 @@ export class MigrationService {
     }
   }
 
-  mapStudent(
-    record: student_data,
-    syncing = false,
-  ):
-    | {
-        name: string;
-        birthday: string;
-        cpf: string | null;
-        sex: number;
-        color_race: number;
-        deficiency: boolean;
-        zone: number;
-        telephone: string | null;
-        responsable_name: string | null;
-        responsable_cpf: string | null;
-        responsable_telephone: string | null;
-        responsable_email: string | null;
-        is_legal_responsible: boolean;
-        image_sharing_not_authorized: boolean;
-      }
-    | { errors: string[] } {
+  mapStudent(record: student_data, syncing = false): MeubenRegistration | { errors: string[] } {
     const errors: string[] = [];
     const name = String(record.name ?? '').trim();
-    if (!name) errors.push('name');
+    if (!name || name.length > MEUBEN_LIMITS.name) errors.push('name');
 
     const birthday = this.convertDate(record.birthday);
     if (!birthday) errors.push('birthday');
 
     const cpf = this.sanitizeCpf(record.cpf);
-    if (!syncing && !cpf) errors.push('cpf');
+    if ((!syncing && !cpf) || (cpf && cpf.length !== 11)) errors.push('cpf');
 
     const sex = this.toInteger(record.sex);
     if (sex !== 0 && sex !== 1) errors.push('sex');
 
-    const colorRace = this.toInteger(record.color_race);
-    if (colorRace === null) errors.push('color_race');
+    const colorRace = COLOR_RACE_TO_MEUBEN[this.toInteger(record.color_race) ?? -1];
+    if (colorRace === undefined) errors.push('color_race');
 
-    const zone = this.toInteger(record.zone);
-    if (zone === null) errors.push('zone');
+    const zone = ZONE_TO_MEUBEN[this.toInteger(record.zone) ?? -1];
+    if (zone === undefined) errors.push('zone');
+
+    // Limites das colunas do Meuben: acima deles o Meuben recusa a turma inteira.
+    const telephone = this.sanitizePhone(record.telephone);
+    if (telephone && telephone.length > MEUBEN_LIMITS.phone) errors.push('telephone');
+    const responsableTelephone = this.sanitizePhone(record.responsable_telephone);
+    if (responsableTelephone && responsableTelephone.length > MEUBEN_LIMITS.phone) errors.push('responsable_telephone');
+    const responsableCpf = this.sanitizeCpf(record.responsable_cpf);
+    if (responsableCpf && responsableCpf.length > 11) errors.push('responsable_cpf');
+    const responsableName = record.responsable_name?.trim() || null;
+    if (responsableName && responsableName.length > MEUBEN_LIMITS.responsable_name) errors.push('responsable_name');
 
     // Validação por maioridade — só quando birthday é válido
     if (birthday && !syncing) {
@@ -195,33 +226,55 @@ export class MigrationService {
       }
     }
 
-    if (
-      errors.length > 0 ||
-      !birthday ||
-      (!syncing && !cpf) ||
-      sex === null ||
-      colorRace === null ||
-      zone === null
-    ) {
+    if (errors.length > 0 || !birthday || sex === null || colorRace === undefined || zone === undefined) {
       return { errors };
     }
 
+    const deficiency = Boolean(record.deficiency ?? false);
     return {
       name,
       birthday,
       cpf,
       sex: sex + 1,
       color_race: colorRace,
-      deficiency: Boolean(record.deficiency ?? false),
+      deficiency,
       zone,
-      telephone:                    this.sanitizePhone(record.telephone),
-      responsable_name:             record.responsable_name             ?? null,
-      responsable_cpf:              this.sanitizeCpf(record.responsable_cpf),
-      responsable_telephone:        this.sanitizePhone(record.responsable_telephone),
-      responsable_email:            record.responsable_email            ?? null,
+      telephone,
+      responsable_name:             responsableName,
+      responsable_cpf:              responsableCpf,
+      responsable_telephone:        responsableTelephone,
+      responsable_email:            record.responsable_email?.trim() || null,
       is_legal_responsible:         Boolean(record.is_legal_responsible         ?? false),
       image_sharing_not_authorized: Boolean(record.image_sharing_not_authorized ?? false),
+      status:                       record.status ?? 'ACTIVE',
+      ...(record.createdAt ? { date_registration: new Date(record.createdAt).toISOString() } : {}),
+      // Campos vazios no Aviste sao omitidos para preservar o que ja existe no Meuben.
+      ...this.presentOnly({
+        deficiency_description: deficiency ? record.deficiency_description?.trim() : null,
+        kinship:                record.kinship,
+        kinship_description:    record.kinship_description?.trim(),
+        cep:                    record.cep && /^\d{8}$/.test(record.cep) ? record.cep : null,
+        address:                record.address?.trim(),
+        number:                 record.number?.trim(),
+        complement:             record.complement?.trim(),
+        neighborhood:           record.neighborhood?.trim(),
+        state_fk:               record.state_fk,
+        city_fk:                record.city_fk,
+      }),
     };
+  }
+
+  /** Campos aceitos pelo POST de criacao do Meuben (o restante vai no sync, logo em seguida). */
+  toCreateRegistration(registration: MeubenRegistration): MeubenCreateRegistration {
+    const { status: _s, date_registration: _d, kinship_description: _kd, cep: _c, address: _a,
+      number: _n, complement: _co, neighborhood: _ne, state_fk: _sf, city_fk: _cf, ...create } = registration;
+    return create;
+  }
+
+  private presentOnly<T extends Record<string, unknown>>(fields: T): Partial<{ [K in keyof T]: NonNullable<T[K]> }> {
+    return Object.fromEntries(
+      Object.entries(fields).filter(([, value]) => value !== null && value !== undefined && value !== ''),
+    ) as Partial<{ [K in keyof T]: NonNullable<T[K]> }>;
   }
 
   private sanitizeCpf(cpf: string | null): string | null {
@@ -308,22 +361,7 @@ export class MigrationService {
     project: number;
     name: string;
     year: number;
-    registration: Array<{
-      name: string;
-      birthday: string;
-      cpf: string | null;
-      sex: number;
-      color_race: number;
-      deficiency: boolean;
-      zone: number;
-      telephone: string | null;
-      responsable_name: string | null;
-      responsable_cpf: string | null;
-      responsable_telephone: string | null;
-      responsable_email: string | null;
-      is_legal_responsible: boolean;
-      image_sharing_not_authorized: boolean;
-    }>;
+    registration: MeubenCreateRegistration[];
   }): Promise<unknown> {
     try {
       const response = await this.requestWithRetry(() =>

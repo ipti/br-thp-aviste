@@ -164,7 +164,47 @@ test('invalid local student aborts before calling remote; omitted remote fields 
   const f=fixture({},[student({birthday:'31/02/2014'})]);
   await assert.rejects(f.service.send(dto,true)); assert.equal(f.calls.length,0);
   const mapped=f.client.mapStudent(student(),true);
-  assert.equal(mapped.status,undefined); assert.equal(mapped.avatar_url,undefined);
+  assert.equal(mapped.status,'ACTIVE'); assert.equal(mapped.avatar_url,undefined);
+  assert.equal(mapped.enrollment_status,undefined);
+  for (const field of ['kinship','kinship_description','cep','address','number','complement',
+    'neighborhood','state_fk','city_fk','deficiency_description','date_registration']) {
+    assert.equal(field in mapped,false,field+' vazio deve ser omitido');
+  }
+});
+test('color_race and zone are converted to Meuben codes',()=>{
+  const f=fixture();
+  // Aviste 0 Branca,1 Preta,2 Amarela,3 Parda,4 Indigena,5 Nao declarado -> Meuben
+  const colors=[0,1,2,3,4,5].map(c=>f.client.mapStudent(student({color_race:c}),true).color_race);
+  assert.deepEqual(colors,[1,2,4,3,5,0]);
+  // Aviste 0 Urbana,1 Rural -> Meuben 2 Urbana,1 Rural
+  assert.equal(f.client.mapStudent(student({zone:0}),true).zone,2);
+  assert.equal(f.client.mapStudent(student({zone:1}),true).zone,1);
+  assert.deepEqual(f.client.mapStudent(student({zone:2}),true).errors,['zone']);
+  assert.deepEqual(f.client.mapStudent(student({color_race:6}),true).errors,['color_race']);
+});
+test('new profile fields are sent; create payload keeps only fields Meuben POST accepts',()=>{
+  const f=fixture();
+  const createdAt=new Date('2026-11-04T12:00:00.000Z');
+  const mapped=f.client.mapStudent(student({cpf:'123.456.789-00',telephone:'(79) 99999-1234',
+    deficiency:true,deficiency_description:' Baixa visão ',kinship:'MAE',kinship_description:'Avó materna',
+    cep:'49000000',address:'Rua A',number:'10',complement:null,neighborhood:'Centro',state_fk:28,city_fk:2800308,
+    status:'INACTIVE',createdAt}),true);
+  assert.equal(mapped.cpf,'12345678900'); assert.equal(mapped.telephone,'79999991234');
+  assert.equal(mapped.deficiency_description,'Baixa visão'); assert.equal(mapped.kinship,'MAE');
+  assert.equal(mapped.status,'INACTIVE'); assert.equal(mapped.date_registration,createdAt.toISOString());
+  assert.equal(mapped.city_fk,2800308); assert.equal('complement' in mapped,false);
+  const create=f.client.toCreateRegistration(mapped);
+  assert.deepEqual(Object.keys(create).sort(),['color_race','cpf','deficiency','deficiency_description','image_sharing_not_authorized',
+    'is_legal_responsible','kinship','name','responsable_cpf','responsable_email','responsable_name',
+    'responsable_telephone','sex','telephone','birthday','zone'].sort());
+  // descricao so vai quando ha deficiencia
+  assert.equal('deficiency_description' in f.client.mapStudent(student({deficiency_description:'x'}),true),false);
+});
+test('values Meuben would reject are reported before sending',()=>{
+  const f=fixture();
+  assert.deepEqual(f.client.mapStudent(student({cpf:'1234567890'}),true).errors,['cpf']);
+  assert.deepEqual(f.client.mapStudent(student({telephone:'+55 (79) 99999-1234'}),true).errors,['telephone']);
+  assert.deepEqual(f.client.mapStudent(student({name:'A'.repeat(101)}),true).errors,['name']);
 });
 test('PUT uses the sync URL, query authentication, and preserves remote 409',async()=>{
   const original=axios.put;

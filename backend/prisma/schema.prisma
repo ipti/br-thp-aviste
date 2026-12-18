@@ -14,6 +14,52 @@ enum Role {
   MEDICO
 }
 
+// Mesmos valores do enum Kinship do Meuben.
+enum Kinship {
+  PAI
+  MAE
+  AVO_A
+  TIO_A
+  IRMAO_A
+  PRIMO_A
+  OUTRO
+  NAO_PARENTE
+  NAO_DEFINIDO
+}
+
+// Mesmos valores do enum StatusRegistration do Meuben.
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+  PENDING
+}
+
+// Estados e cidades com os codigos do IBGE, identicos aos IDs do Meuben.
+model state {
+  id       Int            @id
+  acronym  String         @db.VarChar(2)
+  name     String         @db.VarChar(20)
+  cities   city[]
+  students student_data[]
+
+  @@map("state")
+}
+
+model city {
+  id       Int            @id
+  state_fk Int
+  name     String         @db.VarChar(50)
+  // Faixa de CEP da cidade (somente dígitos), usada para preencher cidade/estado pelo CEP.
+  cep_initial String?     @db.VarChar(8)
+  cep_final   String?     @db.VarChar(8)
+  state    state          @relation(fields: [state_fk], references: [id])
+  students student_data[]
+
+  @@index([state_fk])
+  @@index([cep_initial])
+  @@map("city")
+}
+
 model users {
   id        Int      @id @default(autoincrement())
   name      String   @db.VarChar(150)
@@ -98,10 +144,12 @@ model student_data {
   color_race Int      @db.SmallInt     // 0-5
   zone       Int      @db.SmallInt     // 0=Urbana 1=Rural
   deficiency Boolean  @default(false)
+  deficiency_description String? @db.Text
   turno      String?  @db.VarChar(20)  // Manhã|Tarde|Noite|Integral
   permission Boolean  @default(false)
+  status     StudentStatus @default(ACTIVE)
 
-  // Dados do responsável e contato
+  // Dados do responsável e contato (CPF e telefones somente dígitos)
   telephone                    String?  @db.VarChar(20)
   responsable_name             String?  @db.VarChar(200)
   responsable_cpf              String?  @db.VarChar(14)
@@ -109,6 +157,17 @@ model student_data {
   responsable_email            String?  @db.VarChar(200)
   is_legal_responsible         Boolean  @default(false)
   image_sharing_not_authorized Boolean  @default(false)
+  kinship                      Kinship?
+  kinship_description          String?  @db.Text
+
+  // Endereço (limites iguais aos do Meuben)
+  cep          String? @db.VarChar(8)
+  address      String? @db.VarChar(100)
+  number       String? @db.VarChar(10)
+  complement   String? @db.VarChar(100)
+  neighborhood String? @db.VarChar(100)
+  state_fk     Int?
+  city_fk      Int?
 
   // Questionário dos pais
   filho_oculos                    String? @db.VarChar(1)  // "0"|"1"
@@ -252,7 +311,11 @@ model student_data {
 
   classroom classroom @relation(fields: [classroom_fk], references: [id], onDelete: Cascade)
   school    school    @relation(fields: [school_fk], references: [id], onDelete: NoAction)
+  state     state?    @relation(fields: [state_fk], references: [id])
+  city      city?     @relation(fields: [city_fk], references: [id])
 
+  @@index([state_fk])
+  @@index([city_fk])
   @@map("student_data")
 }
 

@@ -8,6 +8,8 @@ import type { UpdateGlassesDeliveryData } from './api/studentsApi';
 import { isMinorFromBirthday } from './utils/age';
 import { Badge } from '../../components/ui/Badge';
 import { Select } from '../../components/ui/Select';
+import { applyMask } from '../../utils/mask';
+import { KINSHIP_LABEL, STATUS_LABEL } from './utils/profileOptions';
 import { useAuth } from '../../hooks/useAuth';
 import { BasicInfoForm } from './components/forms/BasicInfoForm';
 import { QuestionnaireForm } from './components/forms/QuestionnaireForm';
@@ -224,12 +226,27 @@ export const StudentDetailPage = () => {
             <div className="detail-section__grid">
               <FieldRow label="Nascimento"  value={student.birthday} />
               <FieldRow label="Sexo"        value={SEX_LABEL[student.sex]} />
-              <FieldRow label="CPF"         value={student.cpf} />
+              <FieldRow label="CPF"         value={applyMask(student.cpf, 'cpf') || null} />
               <FieldRow label="Cor/Raça"    value={COLOR_LABEL[student.color_race]} />
               <FieldRow label="Zona"        value={ZONE_LABEL[student.zone]} />
               <FieldRow label="Turno"       value={student.turno} />
+              <FieldRow label="Situação"    value={STATUS_LABEL[student.status ?? 'ACTIVE']} />
               <FieldRow label="Deficiência" value={student.deficiency} />
+              {student.deficiency && (
+                <FieldRow label="Descrição da deficiência" value={student.deficiency_description} />
+              )}
               <FieldRow label="Autorização para triagem" value={student.permission} />
+            </div>
+
+            <h3 style={{ fontSize: '0.875rem', fontWeight: 600, margin: '1.5rem 0 0.75rem', color: 'var(--color-text-secondary, #666)' }}>
+              Endereço
+            </h3>
+            <div className="detail-section__grid">
+              <FieldRow label="CEP"         value={applyMask(student.cep, 'cep') || null} />
+              <FieldRow label="Cidade"      value={student.city ? `${student.city.name}${student.state ? ' - ' + student.state.acronym : ''}` : null} />
+              <FieldRow label="Bairro/Povoado" value={student.neighborhood} />
+              <FieldRow label="Logradouro"  value={[student.address, student.number].filter(Boolean).join(', ') || null} />
+              <FieldRow label="Complemento" value={student.complement} />
             </div>
 
             <h3 style={{ fontSize: '0.875rem', fontWeight: 600, margin: '1.5rem 0 0.75rem', color: 'var(--color-text-secondary, #666)' }}>
@@ -239,14 +256,18 @@ export const StudentDetailPage = () => {
               {isMinorFromBirthday(student.birthday) ? (
                 <>
                   <FieldRow label="Nome do responsável"     value={student.responsable_name} />
-                  <FieldRow label="CPF do responsável"      value={student.responsable_cpf} />
-                  <FieldRow label="Telefone do responsável" value={student.responsable_telephone} />
+                  <FieldRow label="Parentesco"              value={student.kinship ? KINSHIP_LABEL[student.kinship] : null} />
+                  {student.kinship_description && (
+                    <FieldRow label="Descrição do parentesco" value={student.kinship_description} />
+                  )}
+                  <FieldRow label="CPF do responsável"      value={applyMask(student.responsable_cpf, 'cpf') || null} />
+                  <FieldRow label="Telefone do responsável" value={applyMask(student.responsable_telephone, 'phone') || null} />
                   <FieldRow label="E-mail do responsável"   value={student.responsable_email} />
-                  <FieldRow label="Telefone do aluno"       value={student.telephone} />
+                  <FieldRow label="Telefone do aluno"       value={applyMask(student.telephone, 'phone') || null} />
                   <FieldRow label="Responsável legal"       value={student.is_legal_responsible} />
                 </>
               ) : (
-                <FieldRow label="Telefone" value={student.telephone} />
+                <FieldRow label="Telefone" value={applyMask(student.telephone, 'phone') || null} />
               )}
               <FieldRow label="Não autoriza imagem" value={student.image_sharing_not_authorized} />
             </div>

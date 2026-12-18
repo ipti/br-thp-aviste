@@ -1,7 +1,9 @@
 import { useFormik } from 'formik';
 import * as yup from 'yup';
 import { Input } from '../../../../components/ui/Input';
+import { Select } from '../../../../components/ui/Select';
 import { Button } from '../../../../components/ui/Button';
+import { KINSHIP_OPTIONS, KINSHIP_VALUES } from '../../utils/profileOptions';
 
 const CPF_RE   = /^\d{3}\.\d{3}\.\d{3}-\d{2}$/;
 const PHONE_RE = /^\(\d{2}\) \d{4,5}-\d{4}$/;
@@ -28,6 +30,11 @@ const makeSchema = (isMinor: boolean) =>
       ? yup.string().required('Obrigatório').email('E-mail inválido')
       : yup.string().email('E-mail inválido').optional(),
 
+    kinship: isMinor
+      ? yup.string().nullable().required('Obrigatório').oneOf(KINSHIP_VALUES, 'Obrigatório')
+      : yup.string().nullable().optional(),
+    kinship_description: yup.string(),
+
     is_legal_responsible:         yup.boolean(),
     image_sharing_not_authorized: yup.boolean(),
   });
@@ -49,6 +56,8 @@ export const StepResponsible = ({ onNext, initial, isMinor, loading }: Props) =>
       responsable_email:            (initial.responsable_email as string)            ?? '',
       is_legal_responsible:         (initial.is_legal_responsible as boolean)        ?? false,
       image_sharing_not_authorized: (initial.image_sharing_not_authorized as boolean) ?? false,
+      kinship:                      (initial.kinship as string)                      ?? null,
+      kinship_description:          (initial.kinship_description as string)          ?? '',
     },
     validationSchema: makeSchema(isMinor),
     onSubmit: (values) => onNext(values as unknown as Record<string, unknown>),
@@ -82,6 +91,22 @@ export const StepResponsible = ({ onNext, initial, isMinor, loading }: Props) =>
               error={formik.touched.responsable_name ? formik.errors.responsable_name : undefined}
               placeholder="Nome completo"
               required
+            />
+            <Select
+              id="kinship"
+              label="Parentesco"
+              value={formik.values.kinship}
+              onChange={(v) => formik.setFieldValue('kinship', v)}
+              options={KINSHIP_OPTIONS}
+              error={formik.touched.kinship ? formik.errors.kinship : undefined}
+              required
+            />
+            <Input
+              id="kinship_description"
+              label="Descrição do parentesco"
+              value={formik.values.kinship_description}
+              onChange={(v) => formik.setFieldValue('kinship_description', v)}
+              placeholder="Opcional"
             />
             <Input
               id="responsable_cpf"

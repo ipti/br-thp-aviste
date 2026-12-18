@@ -10,6 +10,7 @@ import { ConsultationsModule } from './consultations/consultations.module';
 import { ReportsModule } from './reports/reports.module';
 import { MigrationModule } from './migration/migration.module';
 import { TermsModule } from './terms/terms.module';
+import { LocationsModule } from './locations/locations.module';
 import { AppService } from './app.service';
 import { AppController } from './app.controller';
 
@@ -26,6 +27,7 @@ import { AppController } from './app.controller';
     ReportsModule,
     MigrationModule,
     TermsModule,
+    LocationsModule,
   ],
   controllers: [AppController],
   providers: [
