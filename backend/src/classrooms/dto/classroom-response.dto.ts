@@ -8,7 +8,7 @@ class SchoolRefDto {
 export class ClassroomResponseDto {
   @ApiProperty() id: number;
   @ApiProperty() name: string;
-  @ApiPropertyOptional() year?: string | null;
+  @ApiPropertyOptional() year?: number | null;
   @ApiProperty() school_fk: number;
   @ApiProperty({ type: SchoolRefDto }) school: SchoolRefDto;
   @ApiProperty() createdAt: Date;

@@ -16,6 +16,7 @@ import { GeneralReportPDF } from './components/pdf/GeneralReportPDF';
 import { ConsultationsReportPDF } from './components/pdf/ConsultationsReportPDF';
 import type { ConsultationItem } from '../consultations/api/consultationsApi';
 import type { BadgeProps } from '../../components/ui/Badge';
+import { formatDate } from '../../utils/formatDate';
 import './styles.scss';
 
 const priorityVariant = (priority: string): BadgeProps['variant'] => {
@@ -305,7 +306,7 @@ export const ReportsDashboard = () => {
         </div>
 
         <Table
-          data={consultData.map((r, i) => ({ ...r, _num: i + 1 }))}
+          data={consultData.map((r, i) => ({ ...r, birthday: formatDate(r.birthday), _num: i + 1 }))}
           loading={loadingConsult}
           emptyMessage="Nenhum aluno encaminhado para consulta"
           columns={[

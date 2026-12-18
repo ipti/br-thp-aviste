@@ -11,6 +11,7 @@ import { Kinship, StudentStatus, student_data } from '@prisma/client';
 import axios, { AxiosResponse } from 'axios';
 import { PrismaService } from '../prisma/prisma.service';
 import { PostMigrationDto } from './dto/post-migration.dto';
+import { isMinor, toDateOnly } from '../common/dates';
 
 export type ClassroomLookupCandidate = {
   idClassroom: number;
@@ -188,7 +189,8 @@ export class MigrationService {
     const name = String(record.name ?? '').trim();
     if (!name || name.length > MEUBEN_LIMITS.name) errors.push('name');
 
-    const birthday = this.convertDate(record.birthday);
+    const birthday = record.birthday instanceof Date && !Number.isNaN(record.birthday.getTime())
+      ? toDateOnly(record.birthday) : null;
     if (!birthday) errors.push('birthday');
 
     const cpf = this.sanitizeCpf(record.cpf);
@@ -215,7 +217,7 @@ export class MigrationService {
 
     // Validação por maioridade — só quando birthday é válido
     if (birthday && !syncing) {
-      const minor = this.isMinor(record.birthday);
+      const minor = isMinor(record.birthday);
       if (minor) {
         if (!record.responsable_name?.trim()) errors.push('responsable_name');
         if (!this.sanitizeCpf(record.responsable_cpf)) errors.push('responsable_cpf');
@@ -296,38 +298,7 @@ export class MigrationService {
     return parsed;
   }
 
-  private isMinor(birthday: string | null | undefined): boolean {
-    if (!birthday) return false;
-    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(birthday.trim());
-    if (!match) return false;
-    const birthDate = new Date(Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1])));
-    const today = new Date();
-    const age = today.getUTCFullYear() - birthDate.getUTCFullYear();
-    const hasBirthdayPassed =
-      today.getUTCMonth() > birthDate.getUTCMonth() ||
-      (today.getUTCMonth() === birthDate.getUTCMonth() && today.getUTCDate() >= birthDate.getUTCDate());
-    return (hasBirthdayPassed ? age : age - 1) < 18;
-  }
 
-  private convertDate(date: string | null | undefined): string | null {
-    if (!date) return null;
-    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date.trim());
-    if (!match) return null;
-
-    const day = Number(match[1]);
-    const month = Number(match[2]);
-    const year = Number(match[3]);
-    const parsedDate = new Date(Date.UTC(year, month - 1, day));
-
-    const isValidDate =
-      parsedDate.getUTCFullYear() === year &&
-      parsedDate.getUTCMonth() === month - 1 &&
-      parsedDate.getUTCDate() === day;
-
-    if (!isValidDate) return null;
-
-    return `${match[3]}-${match[2]}-${match[1]}`;
-  }
 
   async lookup(payload: unknown): Promise<ClassroomLookupResult> {
     try {

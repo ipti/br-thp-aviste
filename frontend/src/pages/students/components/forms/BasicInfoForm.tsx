@@ -6,6 +6,7 @@ import { Select } from '../../../../components/ui/Select';
 import { Button } from '../../../../components/ui/Button';
 import type { Student } from '../../api/studentsApi';
 import { isMinorFromBirthday } from '../../utils/age';
+import { brToIso, isoToBr, isValidBrDate } from '../../../../utils/formatDate';
 import { KINSHIP_OPTIONS, KINSHIP_VALUES, STATUS_OPTIONS } from '../../utils/profileOptions';
 import { AddressFields } from '../AddressFields';
 import { addressPayload, addressSchema, type AddressValues } from '../../utils/address';
@@ -27,7 +28,8 @@ const PHONE_RE = /^\(\d{2}\) \d{4,5}-\d{4}$/;
 
 const schema = yup.object({
   name:       yup.string().required('Obrigatório'),
-  birthday:   yup.string().matches(DATE_RE, 'Use DD/MM/AAAA').required('Obrigatório'),
+  birthday:   yup.string().matches(DATE_RE, 'Use DD/MM/AAAA')
+    .test('valid-date', 'Data inexistente', (v) => !v || isValidBrDate(v)).required('Obrigatório'),
   cpf:        yup.string().optional().test('cpf', 'CPF inválido', (v) => !v || CPF_RE.test(v)),
   sex:        yup.number().min(0).required('Obrigatório'),
   color_race: yup.number().min(0).required('Obrigatório'),
@@ -89,7 +91,7 @@ export const BasicInfoForm = ({ student, onSubmit, loading, onCancel }: Props) =
   const formik = useFormik({
     initialValues: {
       name:       student.name,
-      birthday:   student.birthday,
+      birthday:   isoToBr(student.birthday),
       cpf:        applyMask(student.cpf, 'cpf'),
       sex:        student.sex,
       color_race: student.color_race,
@@ -119,6 +121,7 @@ export const BasicInfoForm = ({ student, onSubmit, loading, onCancel }: Props) =
     // CPF, telefone e CEP vão com máscara; o backend grava somente os dígitos.
     onSubmit: (v) => onSubmit({
       ...v,
+      birthday:               brToIso(v.birthday),
       cpf:                    v.cpf || null,
       telephone:              v.telephone || null,
       responsable_cpf:        v.responsable_cpf || null,

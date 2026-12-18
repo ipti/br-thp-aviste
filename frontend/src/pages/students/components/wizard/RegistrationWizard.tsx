@@ -9,6 +9,7 @@ import { StepResponsible } from './StepResponsible';
 import { StepAddress } from './StepAddress';
 import { addressPayload, type AddressValues } from '../../utils/address';
 import { isMinorFromBirthday } from '../../utils/age';
+import { brToIso } from '../../../../utils/formatDate';
 import type { Kinship } from '../../api/studentsApi';
 import '../../styles.scss';
 import './styles.scss';
@@ -48,7 +49,7 @@ export const RegistrationWizard = () => {
     try {
       const payload: CreateStudentData = {
         name:        merged.name as string,
-        birthday:    merged.birthday as string,
+        birthday:    brToIso(merged.birthday as string),
         cpf:         (merged.cpf as string) || undefined,
         sex:         merged.sex as number,
         color_race:  merged.color_race as number,

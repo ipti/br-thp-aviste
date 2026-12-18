@@ -3,6 +3,7 @@ import * as yup from 'yup';
 import { Input } from '../../../../components/ui/Input';
 import { Select } from '../../../../components/ui/Select';
 import { Button } from '../../../../components/ui/Button';
+import { isValidBrDate } from '../../../../utils/formatDate';
 
 const SEX_OPTIONS = [{ label: 'Masculino', value: 0 }, { label: 'Feminino', value: 1 }];
 const COLOR_OPTIONS = [
@@ -20,7 +21,8 @@ const CPF_RE  = /^\d{3}\.\d{3}\.\d{3}-\d{2}$/;
 
 const schema = yup.object({
   name:       yup.string().required('Obrigatório'),
-  birthday:   yup.string().matches(DATE_RE, 'Use DD/MM/AAAA').required('Obrigatório'),
+  birthday:   yup.string().matches(DATE_RE, 'Use DD/MM/AAAA')
+    .test('valid-date', 'Data inexistente', (v) => !v || isValidBrDate(v)).required('Obrigatório'),
   cpf:        yup.string().optional().test('cpf', 'CPF inválido', (v) => !v || CPF_RE.test(v)),
   sex:        yup.number().min(0).required('Obrigatório'),
   color_race: yup.number().min(0).required('Obrigatório'),

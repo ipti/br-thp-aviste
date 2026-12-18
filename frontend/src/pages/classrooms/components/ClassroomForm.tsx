@@ -14,7 +14,8 @@ interface ClassroomFormProps {
 
 const schema = yup.object({
   name: yup.string().min(1, 'Obrigatório').required('Obrigatório'),
-  year: yup.string().optional(),
+  year: yup.string().optional()
+    .matches(/^\d{4}$/, { message: 'Use o ano com 4 dígitos (ex.: 2026)', excludeEmptyString: true }),
 });
 
 export const ClassroomForm = ({
@@ -25,11 +26,14 @@ export const ClassroomForm = ({
   loading,
 }: ClassroomFormProps) => {
   const formik = useFormik({
-    initialValues: { name: initialData?.name ?? '', year: initialData?.year ?? '' },
+    initialValues: {
+      name: initialData?.name ?? '',
+      year: initialData?.year != null ? String(initialData.year) : '',
+    },
     validationSchema: schema,
     enableReinitialize: true,
     onSubmit: (values) =>
-      onSubmit({ name: values.name, school_fk: schoolId, year: values.year || undefined }),
+      onSubmit({ name: values.name, school_fk: schoolId, year: values.year ? Number(values.year) : null }),
   });
 
   return (
@@ -48,7 +52,8 @@ export const ClassroomForm = ({
           id="classroom-year"
           label="Ano letivo"
           value={formik.values.year}
-          onChange={(v) => formik.setFieldValue('year', v)}
+          onChange={(v) => formik.setFieldValue('year', v.replace(/\D/g, '').slice(0, 4))}
+          error={formik.touched.year ? formik.errors.year : undefined}
           placeholder="Ex: 2026"
         />
         <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>

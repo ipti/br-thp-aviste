@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { student_data } from '@prisma/client';
+import { ageAt, todayDateOnly } from '../common/dates';
 
 @Injectable()
 export class PointsService {
@@ -51,7 +52,7 @@ export class PointsService {
 
     // Escala: 1=20/100 2=20/63 3=20/50 4=20/40 5=20/32 6=20/25 7=20/20
     // Menores de 5 anos (na data da triagem) têm limiares mais tolerantes.
-    const underFive = this.ageAt(s.birthday, s.data_triagem ?? new Date()) < 5;
+    const underFive = ageAt(s.birthday, s.data_triagem ?? todayDateOnly()) < 5;
     const LOW = underFive ? ['1', '2'] : ['1', '2', '3', '4'];
     const MID = underFive ? ['3'] : ['5'];
     const esq = s.acuidade_triagem_esquerdo ?? '';
@@ -63,13 +64,4 @@ export class PointsService {
     return score;
   }
 
-  /** Idade em anos completos na data de referência. birthday no formato DD/MM/YYYY. */
-  private ageAt(birthday: string, ref: Date): number {
-    const [d, m, y] = birthday.split('/').map(Number);
-    if (!d || !m || !y) return Infinity;
-    let age = ref.getFullYear() - y;
-    const mo = ref.getMonth() - (m - 1);
-    if (mo < 0 || (mo === 0 && ref.getDate() < d)) age--;
-    return age;
-  }
 }

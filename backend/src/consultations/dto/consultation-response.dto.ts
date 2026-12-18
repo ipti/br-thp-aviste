@@ -7,7 +7,7 @@ export class ConsultationItemDto {
   @ApiProperty() classroom: string;
   @ApiProperty() studentDataId: number;
   @ApiProperty() studentName: string;
-  @ApiProperty() birthday: string;
+  @ApiProperty({ example: '2015-03-15', description: 'YYYY-MM-DD' }) birthday: string;
   @ApiProperty() points: number;
   @ApiProperty() priority: string;
   @ApiPropertyOptional() precisaOculos?: string | null;

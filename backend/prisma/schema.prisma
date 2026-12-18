@@ -46,14 +46,14 @@ model state {
 }
 
 model city {
-  id       Int            @id
-  state_fk Int
-  name     String         @db.VarChar(50)
+  id          Int            @id
+  state_fk    Int
+  name        String         @db.VarChar(50)
   // Faixa de CEP da cidade (somente dígitos), usada para preencher cidade/estado pelo CEP.
-  cep_initial String?     @db.VarChar(8)
-  cep_final   String?     @db.VarChar(8)
-  state    state          @relation(fields: [state_fk], references: [id])
-  students student_data[]
+  cep_initial String?        @db.VarChar(8)
+  cep_final   String?        @db.VarChar(8)
+  state       state          @relation(fields: [state_fk], references: [id])
+  students    student_data[]
 
   @@index([state_fk])
   @@index([cep_initial])
@@ -61,25 +61,25 @@ model city {
 }
 
 model users {
-  id        Int      @id @default(autoincrement())
-  name      String   @db.VarChar(150)
-  username  String   @unique @db.VarChar(32)
-  password  String   @db.VarChar(60)
-  active    Boolean  @default(true)
-  role      Role     @default(TRIADOR)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          Int           @id @default(autoincrement())
+  name        String        @db.VarChar(150)
+  username    String        @unique @db.VarChar(32)
+  password    String        @db.VarChar(60)
+  active      Boolean       @default(true)
+  role        Role          @default(TRIADOR)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
   userSchools user_school[]
 
   @@map("users")
 }
 
 model school {
-  id                         Int      @id @default(autoincrement())
-  name                       String   @db.VarChar(200)
-  total_alunos_escola        Int?
-  createdAt                  DateTime @default(now())
-  updatedAt                  DateTime @updatedAt
+  id                  Int      @id @default(autoincrement())
+  name                String   @db.VarChar(200)
+  total_alunos_escola Int?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   classrooms  classroom[]
   students    student_data[]
@@ -103,24 +103,24 @@ model user_school {
 }
 
 model classroom {
-  meuben_id Int? @unique
-  meuben_project Int?
-  meuben_name String? @db.VarChar(200)
-  meuben_source_name String? @db.VarChar(200)
-  meuben_source_year String? @db.VarChar(10)
-  meuben_year Int?
-  meuben_synced_hash String? @db.VarChar(64)
-  meuben_synced_at DateTime?
-  meuben_sync_error String? @db.Text
-  meuben_lock String? @db.VarChar(36)
-  meuben_lock_until DateTime?
+  meuben_id          Int?      @unique
+  meuben_project     Int?
+  meuben_name        String?   @db.VarChar(200)
+  meuben_source_name String?   @db.VarChar(200)
+  meuben_source_year Int?
+  meuben_year        Int?
+  meuben_synced_hash String?   @db.VarChar(64)
+  meuben_synced_at   DateTime?
+  meuben_sync_error  String?   @db.Text
+  meuben_lock        String?   @db.VarChar(36)
+  meuben_lock_until  DateTime?
 
-  id        Int            @id @default(autoincrement())
-  name      String         @db.VarChar(200)
-  year      String?        @db.VarChar(10)
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(200)
+  year      Int?
   school_fk Int
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   school   school         @relation(fields: [school_fk], references: [id], onDelete: Cascade)
   students student_data[]
@@ -129,7 +129,7 @@ model classroom {
 }
 
 model student_data {
-  meuben_id Int?
+  meuben_id     Int?
   meuben_thp_id String? @db.VarChar(100)
 
   id           Int @id @default(autoincrement())
@@ -137,17 +137,17 @@ model student_data {
   school_fk    Int
 
   // Dados pessoais
-  name       String   @db.VarChar(200)
-  birthday   String   @db.VarChar(10)  // DD/MM/YYYY
-  cpf        String?  @db.VarChar(14)
-  sex        Int      @db.SmallInt     // 0=M 1=F
-  color_race Int      @db.SmallInt     // 0-5
-  zone       Int      @db.SmallInt     // 0=Urbana 1=Rural
-  deficiency Boolean  @default(false)
-  deficiency_description String? @db.Text
-  turno      String?  @db.VarChar(20)  // Manhã|Tarde|Noite|Integral
-  permission Boolean  @default(false)
-  status     StudentStatus @default(ACTIVE)
+  name                   String        @db.VarChar(200)
+  birthday               DateTime      @db.Date // somente data; API em YYYY-MM-DD
+  cpf                    String?       @db.VarChar(14)
+  sex                    Int           @db.SmallInt // 0=M 1=F
+  color_race             Int           @db.SmallInt // 0-5
+  zone                   Int           @db.SmallInt // 0=Urbana 1=Rural
+  deficiency             Boolean       @default(false)
+  deficiency_description String?       @db.Text
+  turno                  String?       @db.VarChar(20) // Manhã|Tarde|Noite|Integral
+  permission             Boolean       @default(false)
+  status                 StudentStatus @default(ACTIVE)
 
   // Dados do responsável e contato (CPF e telefones somente dígitos)
   telephone                    String?  @db.VarChar(20)
@@ -170,18 +170,18 @@ model student_data {
   city_fk      Int?
 
   // Questionário dos pais
-  filho_oculos                    String? @db.VarChar(1)  // "0"|"1"
-  horas_uso_aparelhos_eletronicos Int?    @db.SmallInt    // 1-5
-  horas_atividades_ao_ar_livre    Int?    @db.SmallInt    // 1-4
+  filho_oculos                    String? @db.VarChar(1) // "0"|"1"
+  horas_uso_aparelhos_eletronicos Int?    @db.SmallInt // 1-5
+  horas_atividades_ao_ar_livre    Int?    @db.SmallInt // 1-4
 
   // Sintomas da criança
-  dificuldade_quadro    Boolean @default(false)
-  dificuldade_livro     Boolean @default(false)
-  olho_torto_constante  Boolean @default(false)
-  olho_torto_momentos   Boolean @default(false)
-  rosto_aperta_olhos    Boolean @default(false)
-  tremor_olhos          Boolean @default(false)
-  mancha_branca_pupila  Boolean @default(false)
+  dificuldade_quadro   Boolean @default(false)
+  dificuldade_livro    Boolean @default(false)
+  olho_torto_constante Boolean @default(false)
+  olho_torto_momentos  Boolean @default(false)
+  rosto_aperta_olhos   Boolean @default(false)
+  tremor_olhos         Boolean @default(false)
+  mancha_branca_pupila Boolean @default(false)
 
   // Doenças oculares
   olho_preguicoso        Boolean @default(false)
@@ -211,14 +211,14 @@ model student_data {
   alergias_corticoides       Boolean @default(false)
 
   // Triagem visual
-  acuidade_triagem_direito  String? @db.VarChar(10) // "1"-"8" | "nenhum"
-  acuidade_triagem_esquerdo String? @db.VarChar(10)
-  test_cover                String? @db.VarChar(1)  // "0"=passou | "1"=falhou
-  test_movimento_ocular     String? @db.VarChar(1)
-  test_mancha_branca        String? @db.VarChar(1)
-  atendimento_oftalmologico_previo String? @db.VarChar(1) // "0"=não | "1"=sim
-  observacao_triagem               String? @db.Text
-  data_triagem                     DateTime?
+  acuidade_triagem_direito         String?   @db.VarChar(10) // "1"-"8" | "nenhum"
+  acuidade_triagem_esquerdo        String?   @db.VarChar(10)
+  test_cover                       String?   @db.VarChar(1) // "0"=passou | "1"=falhou
+  test_movimento_ocular            String?   @db.VarChar(1)
+  test_mancha_branca               String?   @db.VarChar(1)
+  atendimento_oftalmologico_previo String?   @db.VarChar(1) // "0"=não | "1"=sim
+  observacao_triagem               String?   @db.Text
+  data_triagem                     DateTime? @db.Date
 
   // Receita de óculos
   receita_esferico_od   String? @db.VarChar(20)
@@ -231,9 +231,9 @@ model student_data {
   receita_dp            String? @db.VarChar(20)
 
   // Dados da consulta médica
-  data_consulta DateTime?
-  crm_medico    String? @db.VarChar(50)
-  nome_medico   String? @db.VarChar(200)
+  data_consulta DateTime? @db.Date
+  crm_medico    String?   @db.VarChar(50)
+  nome_medico   String?   @db.VarChar(200)
 
   // Consulta — Spot Vision OD
   spot_esferico_od    String? @db.VarChar(20)
@@ -295,8 +295,8 @@ model student_data {
   observacoes_consulta         String? @db.Text
 
   // Dados da entrega de óculos
-  data_entrega_oculos        DateTime?
-  responsavel_entrega_oculos String? @db.VarChar(200)
+  data_entrega_oculos        DateTime? @db.Date
+  responsavel_entrega_oculos String?   @db.VarChar(200)
 
   // Pontuação e status do fluxo
   points                      Float   @default(0)
@@ -321,13 +321,13 @@ model student_data {
 
 // Shared read-only Meuben snapshots; last good data survives upstream failures.
 model meuben_terms_cache {
-  key String @id @db.VarChar(100)
-  data Json?
-  checked_at DateTime?
-  expires_at DateTime?
+  key          String    @id @db.VarChar(100)
+  data         Json?
+  checked_at   DateTime?
+  expires_at   DateTime?
   attempted_at DateTime?
-  retry_at DateTime?
-  error_code String? @db.VarChar(32)
-  lease String? @db.VarChar(36)
-  lease_until DateTime?
+  retry_at     DateTime?
+  error_code   String?   @db.VarChar(32)
+  lease        String?   @db.VarChar(36)
+  lease_until  DateTime?
 }

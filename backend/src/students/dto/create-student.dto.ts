@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Kinship, StudentStatus } from '@prisma/client';
 import { Transform } from 'class-transformer';
+import { DateOnly } from '../../common/decorators/date-only.decorator';
 import {
   IsBoolean, IsEnum, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength,
 } from 'class-validator';
@@ -31,9 +32,12 @@ export class CreateStudentDto {
   @MinLength(2)
   name: string;
 
-  @ApiProperty({ example: '15/03/2015', description: 'DD/MM/YYYY' })
-  @IsString()
-  birthday: string;
+  @ApiProperty({
+    example: '2015-03-15', type: String, format: 'date',
+    description: 'YYYY-MM-DD (DD/MM/YYYY ainda é aceito durante a transição)',
+  })
+  @DateOnly({ notFuture: true })
+  birthday: Date;
 
   @ApiPropertyOptional({ example: '12345678900', description: 'Somente dígitos (máscara é removida)' })
   @OnlyDigits()

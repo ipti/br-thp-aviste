@@ -3,13 +3,13 @@ import api from '../../../services/api';
 export interface Classroom {
   id: number;
   name: string;
-  year?: string;
+  year?: number | null;
   school_fk: number;
   meuben_id?: number | null;
   meuben_project?: number | null;
   meuben_name?: string | null;
   meuben_source_name?: string | null;
-  meuben_source_year?: string | null;
+  meuben_source_year?: number | null;
   meuben_year?: number | null;
   meuben_synced_at?: string | null;
   meuben_sync_error?: string | null;
@@ -19,7 +19,7 @@ export interface Classroom {
 export interface CreateClassroomData {
   name: string;
   school_fk: number;
-  year?: string;
+  year?: number | null;
 }
 
 export interface MigrationProject {

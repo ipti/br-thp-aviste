@@ -20,6 +20,26 @@ export const isoToBr = (iso?: string | null): string => {
   return utcToBr(new Date(iso));
 };
 
+/** "DD/MM/AAAA" com data existente (recusa 31/02, 29/02 fora de ano bissexto). */
+export const isValidBrDate = (br?: string | null): boolean => {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br ?? '');
+  if (!match) return false;
+  const [d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+};
+
+/** Datas "somente data" da API (YYYY-MM-DD ou ISO à meia-noite UTC) ou DD/MM/AAAA → Date UTC. */
+export const parseDateOnly = (value?: string | null): Date | null => {
+  if (!value) return null;
+  if (isValidBrDate(value)) {
+    const [d, m, y] = value.split('/').map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+  }
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  return iso ? new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))) : null;
+};
+
 // DD/MM/YYYY → YYYY-MM-DD for API
 export const brToIso = (br: string): string => {
   if (!br || br.length < 10) return br;

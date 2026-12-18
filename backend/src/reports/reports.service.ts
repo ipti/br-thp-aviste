@@ -3,11 +3,13 @@ import { student_data } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SchoolReportDto } from './dto/general-report-response.dto';
 import { GeneralReportFilterDto } from './dto/general-report-filter.dto';
+import { endOfLocalDay, parseDateOnly, startOfLocalDay } from '../common/dates';
 
-function endOfDay(iso: string): Date {
-  const d = new Date(iso);
-  d.setHours(23, 59, 59, 999);
-  return d;
+/** Campo DATE (meia-noite UTC) dentro do período, inclusive nas pontas. */
+function inDateRange(value: Date | null, start: string, end: string): boolean {
+  const from = parseDateOnly(start.slice(0, 10));
+  const to = parseDateOnly(end.slice(0, 10));
+  return !!value && !!from && !!to && value >= from && value <= to;
 }
 
 @Injectable()
@@ -47,22 +49,15 @@ export class ReportsService {
 
   private applyFilter(students: student_data[], f: GeneralReportFilterDto): student_data[] {
     return students.filter((s) => {
+      // createdAt tem horário: o período é contado em dias de Brasília.
       if (f.startDate && f.endDate) {
-        const end = endOfDay(f.endDate);
-        if (s.createdAt < new Date(f.startDate) || s.createdAt > end) return false;
+        const start = startOfLocalDay(f.startDate);
+        const end = endOfLocalDay(f.endDate);
+        if (s.createdAt < start || s.createdAt > end) return false;
       }
-      if (f.triagemStart && f.triagemEnd) {
-        const end = endOfDay(f.triagemEnd);
-        if (!s.data_triagem || s.data_triagem < new Date(f.triagemStart) || s.data_triagem > end) return false;
-      }
-      if (f.consultaStart && f.consultaEnd) {
-        const end = endOfDay(f.consultaEnd);
-        if (!s.data_consulta || s.data_consulta < new Date(f.consultaStart) || s.data_consulta > end) return false;
-      }
-      if (f.entregaStart && f.entregaEnd) {
-        const end = endOfDay(f.entregaEnd);
-        if (!s.data_entrega_oculos || s.data_entrega_oculos < new Date(f.entregaStart) || s.data_entrega_oculos > end) return false;
-      }
+      if (f.triagemStart && f.triagemEnd && !inDateRange(s.data_triagem, f.triagemStart, f.triagemEnd)) return false;
+      if (f.consultaStart && f.consultaEnd && !inDateRange(s.data_consulta, f.consultaStart, f.consultaEnd)) return false;
+      if (f.entregaStart && f.entregaEnd && !inDateRange(s.data_entrega_oculos, f.entregaStart, f.entregaEnd)) return false;
       return true;
     });
   }

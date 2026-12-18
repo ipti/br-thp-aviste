@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateSchoolDto } from './dto/create-school.dto';
 import { UpdateSchoolDto } from './dto/update-school.dto';
 import { SchoolResponseDto } from './dto/school-response.dto';
+import { ageAt, todayDateOnly } from '../common/dates';
 
 @Injectable()
 export class SchoolsService {
@@ -56,21 +57,15 @@ export class SchoolsService {
       }),
     ]);
 
-    const today = new Date();
+    const today = todayDateOnly();
     let students5to12 = 0;
     let totalConsultations = 0;
 
     for (const s of students) {
       if (s.consulta_concluida) totalConsultations++;
 
-      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s.birthday);
-      if (m) {
-        const birth = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
-        let age = today.getFullYear() - birth.getFullYear();
-        const mo = today.getMonth() - birth.getMonth();
-        if (mo < 0 || (mo === 0 && today.getDate() < birth.getDate())) age--;
-        if (age >= 5 && age <= 12) students5to12++;
-      }
+      const age = ageAt(s.birthday, today);
+      if (age >= 5 && age <= 12) students5to12++;
     }
 
     return {

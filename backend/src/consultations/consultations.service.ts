@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ConsultationItemDto } from './dto/consultation-response.dto';
 import { JwtPayload } from '../common/decorators/current-user.decorator';
 import { getAllowedSchoolIds } from '../common/access/school-access';
+import { toDateOnly } from '../common/dates';
 
 const THRESHOLD = 5;
 
@@ -52,7 +53,7 @@ export class ConsultationsService {
       classroom: r.classroom.name,
       studentDataId: r.id,
       studentName: r.name,
-      birthday: r.birthday,
+      birthday: toDateOnly(r.birthday),
       points: r.points,
       priority: resolvePriority(r.points),
       precisaOculos: r.precisa_oculos,

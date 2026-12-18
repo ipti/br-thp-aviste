@@ -12,6 +12,7 @@ import { UpdateQuestionnaireDto } from './dto/update-questionnaire.dto';
 import { UpdateScreeningDto } from './dto/update-screening.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
 import { TransferStudentDto } from './dto/transfer-student.dto';
+import { isMinor, todayDateOnly } from '../common/dates';
 
 @Injectable()
 export class StudentsService {
@@ -19,16 +20,6 @@ export class StudentsService {
     private readonly prisma: PrismaService,
     private readonly pointsService: PointsService,
   ) {}
-
-  private isMinor(birthday: string): boolean {
-    const [d, m, y] = birthday.split('/').map(Number);
-    const birth = new Date(y, m - 1, d);
-    const today = new Date();
-    let age = today.getFullYear() - birth.getFullYear();
-    const mo = today.getMonth() - birth.getMonth();
-    if (mo < 0 || (mo === 0 && today.getDate() < birth.getDate())) age--;
-    return age < 18;
-  }
 
   private async ensureSchoolAccess(user: JwtPayload, schoolId: number): Promise<void> {
     if (user.role === Role.ADMIN) return;
@@ -43,7 +34,7 @@ export class StudentsService {
   async create(dto: CreateStudentDto, user: JwtPayload): Promise<student_data> {
     await this.ensureSchoolAccess(user, dto.school_fk);
 
-    if (this.isMinor(dto.birthday)) {
+    if (isMinor(dto.birthday)) {
       const missing = ['responsable_name', 'responsable_cpf', 'responsable_telephone', 'responsable_email']
         .filter((k) => !dto[k as keyof CreateStudentDto]);
       if (missing.length) {
@@ -68,7 +59,7 @@ export class StudentsService {
     const merged = { ...current, ...dto };
     const result: Partial<student_data> = {};
 
-    if (merged.birthday && this.isMinor(merged.birthday)
+    if (merged.birthday && isMinor(merged.birthday)
         && (!merged.kinship || merged.kinship === Kinship.NAO_DEFINIDO)) {
       throw new BadRequestException('Parentesco do responsável é obrigatório para menores de idade');
     }
@@ -160,8 +151,8 @@ export class StudentsService {
     const existing = await this.findOne(id, user);
     const { data_triagem: dataTriagemStr, ...rest } = dto;
     const data_triagem = dataTriagemStr
-      ? new Date(dataTriagemStr)
-      : (existing.data_triagem ?? new Date());
+      ? dataTriagemStr
+      : (existing.data_triagem ?? todayDateOnly());
     const updated = await this.prisma.student_data.update({
       where: { id },
       data: { ...rest, triagem_concluida: true, data_triagem },
@@ -183,7 +174,7 @@ export class StudentsService {
     const { data_consulta, ...rest } = dto;
     return this.prisma.student_data.update({
       where: { id },
-      data: { ...rest, data_consulta: new Date(data_consulta), consulta_concluida: true },
+      data: { ...rest, data_consulta, consulta_concluida: true },
     });
   }
 
@@ -192,7 +183,7 @@ export class StudentsService {
     return this.prisma.student_data.update({
       where: { id },
       data: {
-        data_entrega_oculos: new Date(dto.data_entrega_oculos),
+        data_entrega_oculos: dto.data_entrega_oculos,
         responsavel_entrega_oculos: dto.responsavel_entrega_oculos,
         entrega_oculos_concluida: dto.entrega_oculos_confirmada,
       },

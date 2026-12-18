@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsDateString, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { DateOnly } from '../../common/decorators/date-only.decorator';
 
 export class UpdateConsultationDto {
-  @ApiProperty({ example: '2026-04-28', description: 'YYYY-MM-DD' }) @IsDateString() data_consulta: string;
+  @ApiProperty({ example: '2026-04-28', type: String, format: 'date', description: 'YYYY-MM-DD' }) @DateOnly({ notFuture: true }) data_consulta: Date;
   @ApiProperty({ example: '12345-SP' })   @IsString() crm_medico: string;
   @ApiProperty({ example: 'Dr. Carlos Souza' }) @IsString() nome_medico: string;
 

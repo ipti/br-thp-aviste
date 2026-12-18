@@ -7,6 +7,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Select } from '../../components/ui/Select';
 import type { ConsultationItem } from './api/consultationsApi';
 import type { BadgeProps } from '../../components/ui/Badge';
+import { formatDate } from '../../utils/formatDate';
 
 const priorityVariant = (priority: string): BadgeProps['variant'] => {
   if (priority === 'Máxima') return 'danger';
@@ -43,7 +44,7 @@ export const ConsultationListPage = () => {
       </div>
 
       <Table
-        data={data}
+        data={data.map((row) => ({ ...row, birthday: formatDate(row.birthday) }))}
         loading={isLoading}
         emptyMessage="Nenhum aluno encaminhado para consulta"
         columns={[

@@ -224,7 +224,7 @@ export const StudentDetailPage = () => {
         ) : (
           <>
             <div className="detail-section__grid">
-              <FieldRow label="Nascimento"  value={student.birthday} />
+              <FieldRow label="Nascimento"  value={formatDate(student.birthday)} />
               <FieldRow label="Sexo"        value={SEX_LABEL[student.sex]} />
               <FieldRow label="CPF"         value={applyMask(student.cpf, 'cpf') || null} />
               <FieldRow label="Cor/Raça"    value={COLOR_LABEL[student.color_race]} />

@@ -32,9 +32,9 @@ function match(row,where) {
 }
 function fixture(patch={}) {
   const rows=new Map(), students=[{id:1,classroom_fk:10,school_fk:5,meuben_id:123,meuben_thp_id:'20261100123',
-    cpf:'123.456.789-00',name:'Ana',birthday:'15/03/2014',sex:1,color_race:3,zone:0,deficiency:false,permission:true}];
-  const classroom={id:10,school_fk:5,meuben_id:90,meuben_project:2,name:'Turma A',year:'2026',
-    meuben_name:'Turma A',meuben_source_name:'Turma A',meuben_source_year:'2026',meuben_year:2026,meuben_synced_hash:null,...patch};
+    cpf:'123.456.789-00',name:'Ana',birthday:new Date('2014-03-15T00:00:00.000Z'),sex:1,color_race:3,zone:0,deficiency:false,permission:true}];
+  const classroom={id:10,school_fk:5,meuben_id:90,meuben_project:2,name:'Turma A',year:2026,
+    meuben_name:'Turma A',meuben_source_name:'Turma A',meuben_source_year:2026,meuben_year:2026,meuben_synced_hash:null,...patch};
   const calls={classroom:0,student:0,updates:[]};let allowed=true;
   const prisma={
     meuben_terms_cache:{

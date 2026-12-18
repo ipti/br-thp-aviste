@@ -142,7 +142,7 @@ export const SchoolDetailPage = () => {
               <p className="classroom-card__name">{cls.name}</p>
               <p className="classroom-card__school">{school?.name}</p>
               <p className="classroom-card__label">Turma</p>
-              {cls.year && <Badge label={cls.year} variant="primary" />}
+              {cls.year != null && <Badge label={String(cls.year)} variant="primary" />}
             </Card>
           ))}
         </div>

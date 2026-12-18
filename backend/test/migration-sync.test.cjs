@@ -7,12 +7,12 @@ const { ConflictException } = require('@nestjs/common');
 const axios = require('axios').default;
 const config = { getOrThrow: key => key === 'MIGRATION_TOKEN' ? 'test-token' : 'https://example.invalid', get: () => undefined };
 function student(overrides = {}) {
-  return { id: 1, classroom_fk: 10, name: 'Ana', birthday: '15/03/2014', cpf: null,
+  return { id: 1, classroom_fk: 10, name: 'Ana', birthday: new Date('2014-03-15T00:00:00.000Z'), cpf: null,
     sex: 1, color_race: 3, zone: 0, deficiency: false, meuben_id: null, meuben_thp_id: null, ...overrides };
 }
 function fixture(overrides = {}, initialStudents = [student()]) {
-  const state = { id: 10, name: 'Turma A', year: '2026', meuben_id: 90, meuben_project: 2,
-    meuben_name: 'Turma A', meuben_source_name: 'Turma A', meuben_source_year: '2026', meuben_year: 2026,
+  const state = { id: 10, name: 'Turma A', year: 2026, meuben_id: 90, meuben_project: 2,
+    meuben_name: 'Turma A', meuben_source_name: 'Turma A', meuben_source_year: 2026, meuben_year: 2026,
     meuben_lock_until: null, meuben_synced_hash: null, ...overrides };
   const rows = initialStudents;
   const calls = [];
@@ -157,11 +157,20 @@ test('source changes during remote request are not acknowledged as sent',async()
 test('custom destination name/year retained until source changes',async()=>{
   const f=fixture(); await f.service.send({...dto,name:'Escola - Turma A',year:2025},true);
   await f.service.tick(); assert.equal(f.calls.length,1);
-  f.state.name='Turma B'; f.state.year='2027'; await f.service.tick();
+  f.state.name='Turma B'; f.state.year=2027; await f.service.tick();
   assert.equal(f.calls[1].payload.name,'Turma B'); assert.equal(f.calls[1].payload.year,2027);
 });
+test('birthday DATE is sent to Meuben as YYYY-MM-DD and minority uses the real date',()=>{
+  const f=fixture();
+  assert.equal(f.client.mapStudent(student(),true).birthday,'2014-03-15');
+  // Adulto sem telefone: erro; menor sem responsável: erro de responsável (envio inicial).
+  const adult=f.client.mapStudent(student({birthday:new Date('1990-01-01T00:00:00.000Z'),telephone:null}),false);
+  assert.ok(adult.errors.includes('telephone'));
+  const minor=f.client.mapStudent(student({cpf:'52998224725'}),false);
+  assert.ok(minor.errors.includes('responsable_name'));
+});
 test('invalid local student aborts before calling remote; omitted remote fields stay omitted',async()=>{
-  const f=fixture({},[student({birthday:'31/02/2014'})]);
+  const f=fixture({},[student({sex:7})]);
   await assert.rejects(f.service.send(dto,true)); assert.equal(f.calls.length,0);
   const mapped=f.client.mapStudent(student(),true);
   assert.equal(mapped.status,'ACTIVE'); assert.equal(mapped.avatar_url,undefined);

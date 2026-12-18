@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { DateOnly } from '../../common/decorators/date-only.decorator';
 
 const ACUIDADE = ['1', '2', '3', '4', '5', '6', '7', 'nenhum'] as const;
 
@@ -36,6 +37,6 @@ export class UpdateScreeningDto {
 
   @ApiPropertyOptional({ description: 'Data da triagem (YYYY-MM-DD)' })
   @IsOptional()
-  @IsDateString()
-  data_triagem?: string;
+  @DateOnly({ notFuture: true })
+  data_triagem?: Date;
 }

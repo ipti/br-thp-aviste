@@ -1,6 +1,7 @@
 import { Document, Page, Text, View, Image, StyleSheet } from '@react-pdf/renderer';
 import logo from '../../../../assets/Logo.png';
 import type { ConsultationItem } from '../../../consultations/api/consultationsApi';
+import { formatDate } from '../../../../utils/formatDate';
 
 const s = StyleSheet.create({
   page: { padding: 40, fontSize: 9, fontFamily: 'Helvetica', color: '#1e293b' },
@@ -63,7 +64,7 @@ export const ConsultationsReportPDF = ({ data, generatedAt }: Props) => (
             <Text style={[s.td, { width: COL.escola }]}>{row.school}</Text>
             <Text style={[s.td, { width: COL.turma }]}>{row.classroom}</Text>
             <Text style={[s.td, { width: COL.aluno, fontFamily: 'Helvetica-Bold' }]}>{row.studentName}</Text>
-            <Text style={[s.td, { width: COL.nasc }]}>{row.birthday}</Text>
+            <Text style={[s.td, { width: COL.nasc }]}>{formatDate(row.birthday)}</Text>
             <Text style={[s.td, { width: COL.acOD, textAlign: 'center' }]}>{row.acuidadeDireito ?? '—'}</Text>
             <Text style={[s.td, { width: COL.acOE, textAlign: 'center' }]}>{row.acuidadeEsquerdo ?? '—'}</Text>
             <View style={[{ width: COL.precisa, padding: '4 8', justifyContent: 'center', alignItems: 'center' }]}>
